@@ -143,7 +143,7 @@ function draw() {
   const name = isTeam(d) ? S.who : d.name;
   const at = isTeam(d) ? d.snap.at : d.at;
   const lst = L || { counts: {}, today: [], message: [], more: [], renewals: [], active: [], month: {} };
-  const tabs = name === 'Reception' ? [['message', 'To message', (lst.message || []).length]] : [['message', 'To message', (lst.message || []).length], ['today', 'Today', (lst.today || []).length], ['renewals', 'Renewals', (lst.renewals || []).length], ['active', 'Active', (lst.active || []).length], ['month', 'Month', '']];
+  const tabs = name === 'Reception' ? [['message', 'To message', (lst.message || []).length]] : [['message', 'To message', (lst.message || []).length], ['fishing', 'Fishing', (lst.fishing || []).length], ['today', 'Today', (lst.today || []).length], ['renewals', 'Renewals', (lst.renewals || []).length], ['active', 'Active', (lst.active || []).length], ['month', 'Month', '']];
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'message';
   app.innerHTML = `<header><div class="row"><h1>${isTeam(d) ? `<a href="#" onclick="S.who=null;draw();return false" style="color:#fff">‹</a> ` : ''}${esc(isTeam(d) && name !== d.name ? name : 'Hi ' + name)}</h1><button onclick="load()">${S.busy ? '…' : 'Refresh'}</button>${isTeam(d) ? '' : '<button onclick="signOut()">Sign out</button>'}</div>
     <small>Lists updated ${at ? esc(fmtDay(at) + ' ' + fmtTime(at)) : 'not yet'}${isReception() ? ' · reception phone' : ''}</small>
@@ -159,7 +159,7 @@ function loginHtml() {
 function ownerHtml(d) {
   const snap = d.snap || { rs: {}, reception: { message: [] } };
   const opened = {}; for (const s of d.staff || []) opened[s.name] = s.lastOpened;
-  const rows = Object.keys(snap.rs || {}).sort().map(n => { const L = snap.rs[n], c = L.counts || {}; const lg = (d.log || []).filter(l => l.by === n); return `<div class="row2" onclick="S.who='${esc(n)}';S.tab='message';draw()"><span class="nm">${esc(n)}</span><span class="dim">${c.message || 0} to message · ${c.renewals || 0} renewals · ${c.active || 0} active · ${lg.length} logged</span><span class="dim">${opened[n] ? 'opened ' + esc(ymd(opened[n])) : 'never opened'}</span></div>`; }).join('');
+  const rows = Object.keys(snap.rs || {}).sort().map(n => { const L = snap.rs[n], c = L.counts || {}; const lg = (d.log || []).filter(l => l.by === n); return `<div class="row2" onclick="S.who='${esc(n)}';S.tab='message';draw()"><span class="nm">${esc(n)}</span><span class="dim">${c.message || 0} to message · ${c.fishing || 0} fishing · ${c.renewals || 0} renewals · ${c.active || 0} active · ${lg.length} logged</span><span class="dim">${opened[n] ? 'opened ' + esc(ymd(opened[n])) : 'never opened'}</span></div>`; }).join('');
   const recent = (d.log || []).slice(-30).reverse().map(l => `<div class="row2"><span class="dim">${esc(fmtDay(l.at))}</span><span class="nm">${esc(l.client)}</span><span>${esc(l.outcome)}${l.callBack ? ' ' + esc(ymd(l.callBack)) : ''}</span><span class="dim">${esc(l.by)}</span></div>`).join('');
   return `<header><div class="row"><h1>Team view</h1><button onclick="load()">${S.busy ? '…' : 'Refresh'}</button><button onclick="signOut()">Sign out</button></div><small>Lists updated ${snap.at ? esc(fmtDay(snap.at) + ' ' + fmtTime(snap.at)) : 'not yet'}</small></header>
     <main>${d.role === 'lead' ? `<div class="h">Your clients</div><div class="row2" onclick="S.who='${esc(d.name)}';S.tab='message';draw()"><span class="nm">${esc(d.name)}</span><span class="dim">${((snap.rs || {})[d.name] || { counts: {} }).counts.message || 0} to message · open your list</span></div>` : ''}<div class="h">Reception</div><div class="row2" onclick="S.who='Reception';S.tab='message';draw()"><span class="nm">Reception list</span><span class="dim">${(snap.reception && snap.reception.message || []).length} to message</span></div>
@@ -171,6 +171,13 @@ function tabHtml(L, name, d) {
   if (S.tab === 'renewals') { const r = L.renewals || []; return `<div class="dim">Packages with 2 or fewer sessions left. Booked ${r.filter(x => x.booked).length}, not booked ${r.filter(x => !x.booked).length}.</div>` + (r.length ? r.map(x => `<div class="row2"><span class="nm">${esc(x.name)}</span><span>${esc(x.left)}</span><span class="dim">${x.next ? 'next ' + esc(x.next) : 'not booked'}</span></div>`).join('') : '<div class="empty">No packages about to end.</div>'); }
   if (S.tab === 'active') return (L.active || []).length ? L.active.map(x => `<div class="row2"><span class="nm">${esc(x.name)}</span><span>${esc(x.left)}</span><span class="dim">${x.status === 'paused' ? 'paused' : x.status === 'expired' ? 'expired ' + esc(x.expires) : 'until ' + esc(x.expires)}${x.next ? ' · next ' + esc(x.next) : x.last ? ' · last ' + esc(x.last) : ''}</span></div>`).join('') : '<div class="empty">No active clients.</div>';
   if (S.tab === 'month') { const m = L.month || {}; return `<div class="stats"><div class="stat"><b>${m.active || 0}</b><span>active clients</span></div><div class="stat"><b>${m.bookedAhead || 0}</b><span>booked ahead</span></div><div class="stat"><b>${m.messaged || 0}</b><span>contacts logged this month</span></div><div class="stat"><b>${m.booked || 0}</b><span>of them booked</span></div></div>`; }
+  if (S.tab === 'fishing') {
+    const f = L.fishing;
+    if (!f) return '<div class="empty">Your Fishing list shows here after the next update from the reception computer.</div>';
+    const total = (L.counts || {}).fishing || f.length;
+    return `<div class="dim">Clients who used to come and haven't been back for 3 to 12 months, biggest spenders first. Call or message them when you have a gap.${total > f.length ? ` Showing the top ${f.length} of ${total}.` : ''}</div>` +
+      (f.length ? f.map(it => itemHtml(it, name)).join('') : '<div class="empty">Nobody to fish for right now.</div>');
+  }
   const items = (L.message || []).concat(S.showMore ? (L.more || []) : []);
   return (items.length ? items.map(it => itemHtml(it, name)).join('') : '<div class="empty">Nothing to send today.</div>') +
     ((L.more || []).length && !S.showMore ? `<button class="btn" onclick="S.showMore=true;draw()">Show ${L.more.length} more</button>` : '');
@@ -181,15 +188,17 @@ function itemHtml(it, name) {
   const ro = isTeam(S.data) && S.who !== S.data.name;
   const send = it.wa ? (isReception() ? `<a class="btn main" href="${esc(waUrl(it))}" target="_blank" rel="noopener">WhatsApp</a>` : `<button class="btn main" onclick="S.qr=S.qr==='${it.cid}'?null:'${it.cid}';draw()">Send from reception phone</button>`) : '';
   const qr = S.qr === it.cid ? `<div class="qr"><img alt="QR code to open this chat on the reception phone" src="${qrFor(it)}"><div class="dim">Scan with the reception phone's camera. WhatsApp opens with the message ready.</div></div>` : '';
+  const dial = it.wa ? '+' + it.wa : String(it.tel || '').replace(/[^\d+]/g, '');
+  const call = isReception() && dial ? `<a class="btn" href="tel:${esc(dial)}">Call</a>` : '';
   const cbOpen = S.cb === it.cid;
   const outs = ro ? '' : `<div class="acts">${OUT.map(o => o === 'Call back' ? (cbOpen ? `<input type="date" id="cb-${it.cid}"><button class="btn sm" onclick="saveCb('${it.cid}')">Save</button>` : `<button class="btn sm" onclick="S.cb='${it.cid}';draw()">Call back</button>`) : `<button class="btn sm" onclick="tap('${it.cid}','${o}')">${o}</button>`).join('')}</div>`;
   return `<div class="card t-${esc(it.play)} ${done ? 'done' : ''}"><div class="r1"><span class="nm">${esc(it.name)}</span><span class="tel">${esc(it.tel || '')}</span></div>
     <div class="tag">${esc(it.label)}</div><div class="why">${esc(it.reason)}</div>${chips(it.chips)}
     <details><summary>Message</summary><div class="msg">${esc(it.text)}</div></details>
     ${done ? `<div class="ok">${done.saving ? 'Saving…' : '✓ ' + esc(done.outcome) + (done.failed ? ' (not saved, try again)' : '')}</div>` : ''}
-    <div class="acts">${send}<button class="btn" onclick="copyMsg('${it.cid}', this)">Copy message</button></div>${qr}${outs}</div>`;
+    <div class="acts">${send}${call}<button class="btn" onclick="copyMsg('${it.cid}', this)">Copy message</button></div>${qr}${outs}</div>`;
 }
-function findItem(cid) { const L = listOf(S.data) || {}; return (L.message || []).concat(L.more || []).find(x => x.cid === cid); }
+function findItem(cid) { const L = listOf(S.data) || {}; return (L.message || []).concat(L.more || [], L.fishing || []).find(x => x.cid === cid); }
 function tap(cid, outcome) { const it = findItem(cid); log(cid, it ? it.name : '', outcome, { play: it ? it.play : '' }); }
 function saveCb(cid) { const v = (document.getElementById('cb-' + cid) || {}).value; if (!v) return; S.cb = null; const it = findItem(cid); log(cid, it ? it.name : '', 'Call back', { callBack: v, play: it ? it.play : '' }); }
 async function copyMsg(cid, btn) { const it = findItem(cid); if (!it) return; try { await navigator.clipboard.writeText(it.text); btn.textContent = 'Copied'; } catch (e) { btn.textContent = 'Copy failed'; } setTimeout(() => { btn.textContent = 'Copy message'; }, 1500); }
