@@ -1,0 +1,16 @@
+{
+ "name": "reSTART RS",
+ "short_name": "reSTART",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#F6F8F8",
+ "theme_color": "#293334",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  }
+ ]
+}

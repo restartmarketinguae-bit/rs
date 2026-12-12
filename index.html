@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="reSTART RS">
+<meta name="theme-color" content="#293334">
+<title>reSTART RS</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root { --ink: #293334; --muted: #6B7778; --line: #DDE3E4; --bg: #F6F8F8; --brand: #FDC317; --teal: #0C6980; --green: #1E8449; --red: #A3322C; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: var(--ink); color: #fff; padding: 14px 16px 10px; border-top: 4px solid var(--brand); position: sticky; top: 0; z-index: 5; }
+  header .row { display: flex; align-items: center; gap: 8px; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  header small { color: #B9C4C5; font-size: 12.5px; }
+  header button { background: rgba(255,255,255,.14); color: #fff; border: 0; border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; }
+  nav { display: flex; gap: 4px; overflow-x: auto; margin-top: 10px; }
+  nav button { flex: none; background: transparent; color: #B9C4C5; border: 0; border-bottom: 3px solid transparent; padding: 6px 6px; font: inherit; font-size: 13.5px; font-weight: 600; }
+  nav button.on { color: #fff; border-bottom-color: var(--brand); }
+  nav b { margin-left: 4px; background: rgba(255,255,255,.16); border-radius: 9px; padding: 0 6px; font-size: 12px; }
+  main { padding: 12px; max-width: 720px; margin: 0 auto; }
+  .card { background: #fff; border: 1px solid var(--line); border-left: 4px solid #B9C4C5; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .card.done { opacity: .6; }
+  .r1 { display: flex; gap: 8px; align-items: baseline; }
+  .nm { font-weight: 700; flex: 1; }
+  .dim { color: var(--muted); font-size: 13px; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 4px; background: #EEF3F3; color: #42504F; margin: 6px 0 4px; }
+  .why { font-size: 14px; }
+  .chips { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #EEF3F3; color: #42504F; }
+  details { margin-top: 8px; }
+  summary { color: var(--teal); font-size: 13.5px; }
+  .msg { margin-top: 6px; padding: 10px; background: var(--bg); border-radius: 8px; white-space: pre-wrap; font-size: 14px; }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+  .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 8px 12px; font: inherit; font-size: 14px; text-decoration: none; }
+  .btn.main { background: var(--green); border-color: var(--green); color: #fff; }
+  .btn.sm { padding: 6px 9px; font-size: 13px; }
+  .tel { font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: .02em; }
+  input, select { font: inherit; font-size: 15px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); width: 100%; }
+  input[type=date] { width: auto; }
+  .note { flex: 1 1 100%; }
+  .h { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 16px 2px 8px; }
+  .row2 { display: flex; gap: 8px; align-items: baseline; padding: 9px 4px; border-bottom: 1px solid #EEF3F3; font-size: 14px; }
+  .row2 .nm { font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .stat { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .stat b { display: block; font-size: 22px; }
+  .stat span { font-size: 12.5px; color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 24px 8px; }
+  .err { color: var(--red); margin: 8px 0; }
+  .ok { color: var(--green); font-weight: 600; font-size: 13.5px; }
+  .login { max-width: 360px; margin: 40px auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .login h2 { margin: 0 0 4px; font-size: 20px; }
+  .login label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  .login .btn { width: 100%; margin-top: 16px; background: var(--ink); color: #fff; border-color: var(--ink); }
+  .qr { text-align: center; margin-top: 10px; }
+  .qr img { width: min(300px, 80vw); height: auto; image-rendering: pixelated; border: 8px solid #fff; }
+  .t-expiry, .t-renew { border-left-color: #C8423B; } .t-first30, .t-check, .t-plan { border-left-color: var(--teal); }
+  .t-use, .t-care { border-left-color: #2CA4AD; } .t-winback { border-left-color: #7A6BA8; } .t-sorry { border-left-color: var(--red); } .t-owes { border-left-color: var(--ink); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+'use strict';
+const STORE_URL = 'https://script.google.com/macros/s/AKfycbz-ht13vAvEyFfHjVP3KgPel2-Wq95ZipYhhS1yoMTlbag-EJMDYhltDlCe4IZOxRaOxg/exec';
+const NAMES = ['Aaron', 'Christine', 'Louigi', 'Manuel', 'Merissa', 'Mohammad', 'Nuwandi', 'Shaleen', 'Shamal', 'Suha', 'Saad', 'Kamil'];
+// owners see the team view; a lead sees the team view and can work their own list
+const isTeam = d => !!d && (d.role === 'owner' || d.role === 'lead');
+const listOf = d => isTeam(d) ? (S.who === 'Reception' ? d.snap.reception : (d.snap.rs || {})[S.who]) : d.list;
+const OUT = ['Messaged', 'No answer', 'Call back', 'Booked', 'Not interested'];
+const ls = { get(k, d) { try { const v = localStorage.getItem('rsDash.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('rsDash.' + k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem('rsDash.' + k); } catch (e) {} } };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const q = new URLSearchParams(location.search);
+if (q.get('device') === 'reception') { ls.set('device', 'reception'); history.replaceState(null, '', location.pathname); }
+if (q.get('device') === 'personal') { ls.del('device'); history.replaceState(null, '', location.pathname); }
+const isReception = () => ls.get('device', '') === 'reception';
+const S = { token: ls.get('token', null), me: ls.get('me', null), role: ls.get('role', null), data: null, tab: 'message', who: null, err: '', busy: false, done: {}, cb: null, qr: null };
+
+async function call(body) {
+  const r = await fetch(STORE_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  return r.json();
+}
+async function login(ev) {
+  ev.preventDefault();
+  const name = document.getElementById('name').value, pin = document.getElementById('pin').value.trim();
+  S.pick = name; S.err = ''; S.busy = true; draw();
+  try {
+    const r = await call({ action: 'login', name, pin });
+    if (!r.ok) { S.err = r.error || 'Could not sign in.'; return; }
+    S.token = r.token; S.me = r.name; S.role = r.role;
+    ls.set('token', r.token); ls.set('me', r.name); ls.set('role', r.role);
+    await load();
+  } catch (e) { S.err = 'No connection. Try again.'; }
+  finally { S.busy = false; draw(); }
+}
+function signOut() { ls.del('token'); ls.del('me'); ls.del('role'); S.token = null; S.data = null; draw(); }
+async function load() {
+  S.busy = true; S.err = ''; draw();
+  try {
+    const r = await call({ action: 'mine', token: S.token });
+    if (!r.ok) { if (r.error === 'signin') { signOut(); S.err = 'Please sign in again.'; } else S.err = r.error || 'Could not load.'; return; }
+    S.data = r; S.loadedAt = Date.now();
+    // contacts logged after these lists were made (from any phone) show as done
+    const made = (isTeam(r) ? r.snap && r.snap.at : r.at) || '';
+    for (const l of r.log || []) if (l.cid && l.at > made && !(S.done[l.cid] && S.done[l.cid].mine)) S.done[l.cid] = { outcome: l.outcome + (l.by && l.by !== S.me ? ' by ' + l.by : ''), at: new Date(l.at) };
+  } catch (e) { S.err = 'No connection. Press Refresh to try again.'; }
+  finally { S.busy = false; draw(); }
+}
+async function log(cid, client, outcome, extra) {
+  const entry = Object.assign({ cid, client, outcome, channel: 'WhatsApp' }, extra || {});
+  S.done[cid] = { outcome, at: new Date(), saving: true, mine: true }; draw();
+  try {
+    const r = await call({ action: 'addLog', token: S.token, entry });
+    S.done[cid] = { outcome, at: new Date(), failed: !(r && r.ok), mine: true };
+  } catch (e) { S.done[cid] = { outcome, at: new Date(), failed: true, mine: true }; }
+  draw();
+}
+const fmtTime = iso => { try { const d = new Date(iso); return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+const fmtDay = iso => { try { const d = new Date(iso); return d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]; } catch (e) { return ''; } };
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ymd = v => { const m = String(v || '').match(/^(\d{4})\D(\d{2})\D(\d{2})(?:\s+(\d{1,2}:\d{2}))?/); return m ? +m[3] + ' ' + MON[+m[2] - 1] + (m[4] ? ' ' + m[4] : '') : String(v || ''); };
+const waUrl = it => 'https://wa.me/' + it.wa + '?text=' + encodeURIComponent(it.text || '');
+function qrFor(it) {
+  try { const qr = qrcode(0, 'L'); qr.addData(waUrl(it)); qr.make(); return qr.createDataURL(6, 2); } catch (e) { return ''; }
+}
+
+function draw() {
+  const app = document.getElementById('app');
+  if (!S.token) { app.innerHTML = loginHtml(); const f = document.getElementById('f'); if (f) f.onsubmit = login; return; }
+  if (!S.data) { app.innerHTML = `<header><div class="row"><h1>reSTART</h1></div></header><main>${S.err ? `<div class="err">${esc(S.err)}</div><button class="btn" onclick="load()">Try again</button> <button class="btn" onclick="signOut()">Sign out</button>` : '<div class="empty">Loading your list…</div>'}</main>`; return; }
+  const d = S.data;
+  if (isTeam(d) && !S.who) { app.innerHTML = ownerHtml(d); return; }
+  const L = listOf(d);
+  const name = isTeam(d) ? S.who : d.name;
+  const at = isTeam(d) ? d.snap.at : d.at;
+  const lst = L || { counts: {}, today: [], message: [], more: [], renewals: [], active: [], month: {} };
+  const tabs = name === 'Reception' ? [['message', 'To message', (lst.message || []).length]] : [['message', 'To message', (lst.message || []).length], ['today', 'Today', (lst.today || []).length], ['renewals', 'Renewals', (lst.renewals || []).length], ['active', 'Active', (lst.active || []).length], ['month', 'Month', '']];
+  if (!tabs.some(t => t[0] === S.tab)) S.tab = 'message';
+  app.innerHTML = `<header><div class="row"><h1>${isTeam(d) ? `<a href="#" onclick="S.who=null;draw();return false" style="color:#fff">‹</a> ` : ''}${esc(isTeam(d) && name !== d.name ? name : 'Hi ' + name)}</h1><button onclick="load()">${S.busy ? '…' : 'Refresh'}</button>${isTeam(d) ? '' : '<button onclick="signOut()">Sign out</button>'}</div>
+    <small>Lists updated ${at ? esc(fmtDay(at) + ' ' + fmtTime(at)) : 'not yet'}${isReception() ? ' · reception phone' : ''}</small>
+    <nav>${tabs.map(t => `<button class="${S.tab === t[0] ? 'on' : ''}" onclick="S.tab='${t[0]}';draw()">${esc(t[1])}${t[2] !== '' ? `<b>${t[2]}</b>` : ''}</button>`).join('')}</nav></header>
+    <main>${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${d.empty ? '<div class="empty">No lists yet. They appear once the reception computer has the CRM open.</div>' : tabHtml(lst, name, d)}</main>`;
+}
+function loginHtml() {
+  return `<div class="login"><h2>reSTART</h2><div class="dim">Your clients and who to message today.</div>
+    <form id="f"><label for="name">Your name</label><select id="name">${NAMES.map(n => `<option ${n === (S.pick || S.me) ? 'selected' : ''}>${n}</option>`).join('')}</select>
+    <label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" required>
+    ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}<button class="btn" type="submit">${S.busy ? 'Signing in…' : 'Sign in'}</button></form></div>`;
+}
+function ownerHtml(d) {
+  const snap = d.snap || { rs: {}, reception: { message: [] } };
+  const opened = {}; for (const s of d.staff || []) opened[s.name] = s.lastOpened;
+  const rows = Object.keys(snap.rs || {}).sort().map(n => { const L = snap.rs[n], c = L.counts || {}; const lg = (d.log || []).filter(l => l.by === n); return `<div class="row2" onclick="S.who='${esc(n)}';S.tab='message';draw()"><span class="nm">${esc(n)}</span><span class="dim">${c.message || 0} to message · ${c.renewals || 0} renewals · ${c.active || 0} active · ${lg.length} logged</span><span class="dim">${opened[n] ? 'opened ' + esc(ymd(opened[n])) : 'never opened'}</span></div>`; }).join('');
+  const recent = (d.log || []).slice(-30).reverse().map(l => `<div class="row2"><span class="dim">${esc(fmtDay(l.at))}</span><span class="nm">${esc(l.client)}</span><span>${esc(l.outcome)}${l.callBack ? ' ' + esc(ymd(l.callBack)) : ''}</span><span class="dim">${esc(l.by)}</span></div>`).join('');
+  return `<header><div class="row"><h1>Team view</h1><button onclick="load()">${S.busy ? '…' : 'Refresh'}</button><button onclick="signOut()">Sign out</button></div><small>Lists updated ${snap.at ? esc(fmtDay(snap.at) + ' ' + fmtTime(snap.at)) : 'not yet'}</small></header>
+    <main>${d.role === 'lead' ? `<div class="h">Your clients</div><div class="row2" onclick="S.who='${esc(d.name)}';S.tab='message';draw()"><span class="nm">${esc(d.name)}</span><span class="dim">${((snap.rs || {})[d.name] || { counts: {} }).counts.message || 0} to message · open your list</span></div>` : ''}<div class="h">Reception</div><div class="row2" onclick="S.who='Reception';S.tab='message';draw()"><span class="nm">Reception list</span><span class="dim">${(snap.reception && snap.reception.message || []).length} to message</span></div>
+    <div class="h">Recovery specialists</div>${rows || '<div class="empty">No lists yet.</div>'}
+    <div class="h">Latest contacts</div>${recent || '<div class="empty">Nothing logged yet.</div>'}</main>`;
+}
+function tabHtml(L, name, d) {
+  if (S.tab === 'today') return (L.today || []).length ? L.today.map(c => `<div class="card"><div class="r1"><span class="nm">${esc(c.time)} ${esc(c.name)}</span><span class="dim">${esc(c.what)}</span></div><div class="tag">${esc(c.label)}</div><div class="why">${esc(c.rsAction || c.action)}</div>${c.balance ? `<div class="dim">${esc(c.balance)}</div>` : ''}${c.plan ? `<div class="dim">${esc(c.plan)}</div>` : ''}${c.lastForm ? `<div class="dim">${esc(c.lastForm)}</div>` : ''}${chips(c.chips)}</div>`).join('') : '<div class="empty">None of your clients are booked today.</div>';
+  if (S.tab === 'renewals') { const r = L.renewals || []; return `<div class="dim">Packages with 2 or fewer sessions left. Booked ${r.filter(x => x.booked).length}, not booked ${r.filter(x => !x.booked).length}.</div>` + (r.length ? r.map(x => `<div class="row2"><span class="nm">${esc(x.name)}</span><span>${esc(x.left)}</span><span class="dim">${x.next ? 'next ' + esc(x.next) : 'not booked'}</span></div>`).join('') : '<div class="empty">No packages about to end.</div>'); }
+  if (S.tab === 'active') return (L.active || []).length ? L.active.map(x => `<div class="row2"><span class="nm">${esc(x.name)}</span><span>${esc(x.left)}</span><span class="dim">${x.status === 'paused' ? 'paused' : x.status === 'expired' ? 'expired ' + esc(x.expires) : 'until ' + esc(x.expires)}${x.next ? ' · next ' + esc(x.next) : x.last ? ' · last ' + esc(x.last) : ''}</span></div>`).join('') : '<div class="empty">No active clients.</div>';
+  if (S.tab === 'month') { const m = L.month || {}; return `<div class="stats"><div class="stat"><b>${m.active || 0}</b><span>active clients</span></div><div class="stat"><b>${m.bookedAhead || 0}</b><span>booked ahead</span></div><div class="stat"><b>${m.messaged || 0}</b><span>contacts logged this month</span></div><div class="stat"><b>${m.booked || 0}</b><span>of them booked</span></div></div>`; }
+  const items = (L.message || []).concat(S.showMore ? (L.more || []) : []);
+  return (items.length ? items.map(it => itemHtml(it, name)).join('') : '<div class="empty">Nothing to send today.</div>') +
+    ((L.more || []).length && !S.showMore ? `<button class="btn" onclick="S.showMore=true;draw()">Show ${L.more.length} more</button>` : '');
+}
+const chips = a => a && a.length ? `<div class="chips">${a.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : '';
+function itemHtml(it, name) {
+  const done = S.done[it.cid];
+  const ro = isTeam(S.data) && S.who !== S.data.name;
+  const send = it.wa ? (isReception() ? `<a class="btn main" href="${esc(waUrl(it))}" target="_blank" rel="noopener">WhatsApp</a>` : `<button class="btn main" onclick="S.qr=S.qr==='${it.cid}'?null:'${it.cid}';draw()">Send from reception phone</button>`) : '';
+  const qr = S.qr === it.cid ? `<div class="qr"><img alt="QR code to open this chat on the reception phone" src="${qrFor(it)}"><div class="dim">Scan with the reception phone's camera. WhatsApp opens with the message ready.</div></div>` : '';
+  const cbOpen = S.cb === it.cid;
+  const outs = ro ? '' : `<div class="acts">${OUT.map(o => o === 'Call back' ? (cbOpen ? `<input type="date" id="cb-${it.cid}"><button class="btn sm" onclick="saveCb('${it.cid}')">Save</button>` : `<button class="btn sm" onclick="S.cb='${it.cid}';draw()">Call back</button>`) : `<button class="btn sm" onclick="tap('${it.cid}','${o}')">${o}</button>`).join('')}</div>`;
+  return `<div class="card t-${esc(it.play)} ${done ? 'done' : ''}"><div class="r1"><span class="nm">${esc(it.name)}</span><span class="tel">${esc(it.tel || '')}</span></div>
+    <div class="tag">${esc(it.label)}</div><div class="why">${esc(it.reason)}</div>${chips(it.chips)}
+    <details><summary>Message</summary><div class="msg">${esc(it.text)}</div></details>
+    ${done ? `<div class="ok">${done.saving ? 'Saving…' : '✓ ' + esc(done.outcome) + (done.failed ? ' (not saved, try again)' : '')}</div>` : ''}
+    <div class="acts">${send}<button class="btn" onclick="copyMsg('${it.cid}', this)">Copy message</button></div>${qr}${outs}</div>`;
+}
+function findItem(cid) { const L = listOf(S.data) || {}; return (L.message || []).concat(L.more || []).find(x => x.cid === cid); }
+function tap(cid, outcome) { const it = findItem(cid); log(cid, it ? it.name : '', outcome, { play: it ? it.play : '' }); }
+function saveCb(cid) { const v = (document.getElementById('cb-' + cid) || {}).value; if (!v) return; S.cb = null; const it = findItem(cid); log(cid, it ? it.name : '', 'Call back', { callBack: v, play: it ? it.play : '' }); }
+async function copyMsg(cid, btn) { const it = findItem(cid); if (!it) return; try { await navigator.clipboard.writeText(it.text); btn.textContent = 'Copied'; } catch (e) { btn.textContent = 'Copy failed'; } setTimeout(() => { btn.textContent = 'Copy message'; }, 1500); }
+
+draw();
+if (S.token) load();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.token && S.data && Date.now() - (S.loadedAt || 0) > 5 * 60 * 1000) load(); });
+</script>
+</body>
+</html>
