@@ -205,10 +205,12 @@ function norm(L) {
   if (!L || L.ending || L.unbooked) return L;
   const W = L.week || {}, today = todayOf();
   const nudge = a => (!a.nextD && a.status !== 'paused' ? `${a.left} left and nothing booked. Call them to book.` : '');
+  // 0.5 lists still carry expired packages and paused clients: keep live packages only, and only open ones get a booking call
+  const st = {}; for (const a of L.active || []) st[a.cid] = a.status;
   return Object.assign({}, L, {
     active: (L.active || []).filter(a => a.status !== 'expired').map(a => Object.assign({ nudge: nudge(a) }, a)),
-    ending: (W.ending || []).map(e => Object.assign({}, e, { why: String(e.why || '').replace(/^Expires/, 'Package ends') })),
-    unbooked: (W.unbooked || []).map(u => Object.assign({ nudge: `${u.left} left and nothing booked. Call them to book.` }, u)),
+    ending: (W.ending || []).filter(e => st[e.cid] !== 'expired').map(e => Object.assign({}, e, { why: String(e.why || '').replace(/^Expires/, 'Package ends') })),
+    unbooked: (W.unbooked || []).filter(u => st[u.cid] !== 'expired' && st[u.cid] !== 'paused').map(u => Object.assign({ nudge: `${u.left} left and nothing booked. Call them to book.` }, u)),
     updates: L.done || [], week: { days: (W.days || []).filter(dy => dy.d !== today) }, today: (L.today || []).map(t => Object.assign({}, t, { label: t.label === 'First visit' ? 'New client' : t.label }))
   });
 }
@@ -407,7 +409,7 @@ function teamHtml(d) {
   const opened = {}; for (const s of d.staff || []) opened[s.name] = s.lastOpened;
   const logT = (d.log || []).filter(l => localDay(l.at) === uaeToday() && l.outcome !== 'Irrelevant' && !/^(check)$/.test(l.play || ''));
   const names = Object.keys(snap.rs || {}).sort();
-  const rows = names.map(n => { const L = norm(snap.rs[n]) || {}, c = (snap.rs[n] || {}).counts || {}; return `<div class="tr" onclick="S.who='${esc(n)}';S.tab='today';draw()">
+  const rows = names.map(n => { const L = norm(snap.rs[n]) || {}, c = v6 ? ((snap.rs[n] || {}).counts || {}) : {}; return `<div class="tr" onclick="S.who='${esc(n)}';S.tab='today';draw()">
       <span class="nm">${esc(n)}</span><span class="c num">${c.active != null ? c.active : (L.active || []).length}</span><span class="c num">${c.unbooked != null ? c.unbooked : (L.unbooked || []).length}</span><span class="c num">${c.ending != null ? c.ending : (L.ending || []).length}</span><span class="c num">${c.mine7 != null ? c.mine7 : 0}</span><span class="c num">${esc(opened[n] ? ymd(opened[n]).replace(/ \d{1,2}:\d{2}$/, '') : 'Never')}</span></div>`; }).join('');
   const irr = (d.log || []).filter(l => l.outcome === 'Irrelevant').slice(-40).reverse();
   const items = (snap.checks || []), { picks } = spotPicks(items.slice(), today), res = checkResults(d);
