@@ -115,7 +115,7 @@
 <script>
 'use strict';
 const STORE_URL = 'https://script.google.com/macros/s/AKfycbz-ht13vAvEyFfHjVP3KgPel2-Wq95ZipYhhS1yoMTlbag-EJMDYhltDlCe4IZOxRaOxg/exec';
-const NAMES = ['Aaron', 'Christine', 'Louigi', 'Manuel', 'Merissa', 'Mohammad', 'Nuwandi', 'Shaleen', 'Shamal', 'Suha', 'Saad', 'Kamil', 'Ruby', 'Zendy', 'Lora', 'Claudia'];
+const NAMES = ['Aaron', 'Christine', 'Louigi', 'Manuel', 'Merissa', 'Mohammad', 'Nuwandi', 'Shaleen', 'Shamal', 'Suha', 'Saad', 'Kamil'];
 const REASONS = ['Already in touch', 'Traveling or moved', 'Injury or medical', 'Not a fit for us', 'Sponsor, staff or friend', 'Other'];
 // what an RS can mark on a client; each one is saved with their name and checked against the CRM
 const OUTS = { unbooked: ['Called', 'Messaged', 'No answer', 'Booked'], ending: ['Talked in the session', 'Called', 'Messaged', 'Booked'], fishing: ['Called', 'Messaged', 'No answer', 'Booked'] };
@@ -341,7 +341,7 @@ function receptionHtml(L) {
     <div class="list">${m.length ? m.map(it => { const st = statusOf(it); return `<div class="row ${st.done ? 'done' : ''}"><div class="r1"><span class="nm">${esc(it.name)}</span>${st.html}</div><div class="sub"><span class="pill y">${esc(it.label)}</span> ${esc(it.owner ? it.owner + "'s client" : 'No RS')}</div></div>`; }).join('') : '<div class="empty">Nothing on the list today.</div>'}</div>`;
 }
 
-// ===== team view: owners, the RS lead and the reception lead =====
+// ===== team view: owners and leads =====
 const evidenceOf = x => {
   const ev = x.ev || {};
   if (x.play === 'fix') {
