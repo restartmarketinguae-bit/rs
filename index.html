@@ -86,10 +86,16 @@
   .tbl .c { font-size: 12.5px; }
   .tbl .tr .more { grid-column: 1 / -1; }
   .tbl .tr.open .more { display: block; }
-  .t-active .th, .t-active .tr { grid-template-columns: minmax(0, 1.55fr) .8fr .8fr .7fr .8fr; }
+  .t-active .th, .t-active .tr { grid-template-columns: minmax(0, 1.7fr) .8fr .7fr .85fr; }
   .t-fish .th, .t-fish .tr { grid-template-columns: minmax(0, 1.35fr) .72fr .58fr 1.2fr; }
   .tbl .pill { white-space: normal; text-align: center; line-height: 1.25; }
-  .t-team .th, .t-team .tr { grid-template-columns: minmax(0, 1.4fr) .6fr .5fr .95fr .9fr; }
+  .t-team .th, .t-team .tr { grid-template-columns: minmax(0, 1.25fr) .6fr .75fr .65fr .55fr .85fr; }
+  .t-people .th, .t-people .tr { grid-template-columns: minmax(0, 1.3fr) .55fr .7fr .7fr .8fr; }
+  .nudge { display: block; color: var(--yellow); font-size: 12px; font-weight: 600; margin-top: 3px; white-space: normal; }
+  .nm .nudge .pill { margin-top: 2px; }
+  .banner { background: rgba(253,195,23,.12); border: 1px solid rgba(253,195,23,.45); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; font-size: 13px; }
+  .btn.sm { padding: 5px 10px; font-size: 12px; }
+  .row.open .more .hint { margin-left: 0; }
   .day { margin-top: 10px; }
   .dayh { display: flex; justify-content: space-between; color: var(--white); font-weight: 800; font-size: 13.5px; margin: 14px 2px 6px; }
   .dayh span { color: var(--muted); font-weight: 600; font-size: 12px; }
@@ -109,19 +115,29 @@
 <script>
 'use strict';
 const STORE_URL = 'https://script.google.com/macros/s/AKfycbz-ht13vAvEyFfHjVP3KgPel2-Wq95ZipYhhS1yoMTlbag-EJMDYhltDlCe4IZOxRaOxg/exec';
-const NAMES = ['Aaron', 'Christine', 'Louigi', 'Manuel', 'Merissa', 'Mohammad', 'Nuwandi', 'Shaleen', 'Shamal', 'Suha', 'Saad', 'Kamil'];
+const NAMES = ['Aaron', 'Christine', 'Louigi', 'Manuel', 'Merissa', 'Mohammad', 'Nuwandi', 'Shaleen', 'Shamal', 'Suha', 'Saad', 'Kamil', 'Ruby', 'Zendy', 'Lora', 'Claudia'];
 const REASONS = ['Already in touch', 'Traveling or moved', 'Injury or medical', 'Not a fit for us', 'Sponsor, staff or friend', 'Other'];
+// what an RS can mark on a client; each one is saved with their name and checked against the CRM
+const OUTS = { unbooked: ['Called', 'Messaged', 'No answer', 'Booked'], ending: ['Talked in the session', 'Called', 'Messaged', 'Booked'], fishing: ['Called', 'Messaged', 'No answer', 'Booked'] };
+const OUT_SAVE = { 'Talked in the session': 'Visit' };
 const isTeam = d => !!d && (d.role === 'owner' || d.role === 'lead');
 const ls = { get(k, d) { try { const v = localStorage.getItem('rsDash.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('rsDash.' + k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem('rsDash.' + k); } catch (e) {} } };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const TABS = [['today', 'Today'], ['active', 'Active'], ['ending', 'Ending'], ['unbooked', 'Not booked'], ['fishing', 'Fishing']];
 const S = { token: ls.get('token', null), me: ls.get('me', null), role: ls.get('role', null), data: null, tab: ls.get('tab', 'today'), who: null, err: '', busy: false,
-  done: {}, open: {}, irr: null, all: {}, sort: { key: 'total', dir: 1 } };
+  done: {}, open: {}, irr: null, all: {}, sort: { key: 'next', dir: 1 }, checked: {}, week: false };
+if (!TABS.some(t => t[0] === S.tab)) S.tab = 'today';
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const fmtDay = iso => { const d = new Date(iso); return isNaN(d) ? '' : DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]; };
-const fmtShort = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.getDate() + ' ' + MON[d.getMonth()]; };
-const fmtTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+// UAE time on any phone: the lists are made in UAE time
+const uae = iso => new Date(Date.parse(iso) + 4 * 3600e3);
+const uaeToday = () => new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10);
+const localDay = iso => { const t = Date.parse(iso); return isNaN(t) ? '' : new Date(t + 4 * 3600e3).toISOString().slice(0, 10); };
+const fmtD = d => { const x = new Date(String(d).slice(0, 10) + 'T12:00:00Z'); return isNaN(x) ? '' : DOW[x.getUTCDay()] + ' ' + x.getUTCDate() + ' ' + MON[x.getUTCMonth()]; };
+const fmtDay = iso => { const x = uae(iso); return isNaN(x) ? '' : DOW[x.getUTCDay()] + ' ' + x.getUTCDate() + ' ' + MON[x.getUTCMonth()]; };
+const fmtShort = iso => { const x = uae(iso); return isNaN(x) ? '' : x.getUTCDate() + ' ' + MON[x.getUTCMonth()]; };
+const fmtTime = iso => { const x = uae(iso); return isNaN(x) ? '' : x.toISOString().slice(11, 16); };
 const ymd = v => { const m = String(v || '').match(/^(\d{4})\D(\d{2})\D(\d{2})(?:\s+(\d{1,2}:\d{2}))?/); return m ? +m[3] + ' ' + MON[+m[2] - 1] + (m[4] ? ' ' + m[4] : '') : String(v || ''); };
-const daysSince = (a, b) => Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 864e5);
+const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const k = n => { n = Math.round(+n || 0); return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(n); };
 const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b);
 const sessions = a => [a.sm ? `<span class="u">${a.sm} SM</span>` : '', a.rm ? `<span class="u">${a.rm} RM</span>` : ''].filter(Boolean).join(' ') || '0';
@@ -132,7 +148,7 @@ async function call(body) {
 }
 async function login(ev) {
   ev.preventDefault();
-  const name = document.getElementById('name').value, pin = document.getElementById('pin').value.trim();
+  const name = document.getElementById('name').value.trim(), pin = document.getElementById('pin').value.trim();
   S.pick = name; S.err = ''; S.busy = true; draw();
   try {
     const r = await call({ action: 'login', name, pin });
@@ -150,14 +166,16 @@ async function load() {
     const r = await call({ action: 'mine', token: S.token });
     if (!r.ok) { if (r.error === 'signin') { signOut(); S.err = 'Please sign in again.'; } else S.err = r.error || 'Could not load.'; return; }
     S.data = r; S.loadedAt = Date.now(); S.done = {};
-    // contacts logged after these lists were made, from reception or any phone, show straight away
+    // outcomes logged after these lists were made, from reception or any phone, show straight away
     const made = (isTeam(r) ? r.snap && r.snap.at : r.at) || '';
-    for (const l of r.log || []) if (l.cid && l.at > made) S.done[l.cid] = { outcome: l.outcome, by: l.by, note: l.note, at: l.at };
+    for (const l of r.log || []) if (l.cid && l.at > made && !/^(fix|check)$/.test(l.play || '')) S.done[l.cid] = { outcome: l.outcome, by: l.by, note: l.note, at: l.at };
   } catch (e) { S.err = 'No connection. Press Refresh to try again.'; }
   finally { S.busy = false; draw(); }
 }
 async function log(cid, client, outcome, extra) {
-  const entry = Object.assign({ cid, client, outcome, channel: 'Dashboard' }, extra || {});
+  const save = OUT_SAVE[outcome] || outcome;
+  const entry = Object.assign({ cid, client, outcome: save, channel: 'Dashboard' }, extra || {});
+  if (OUT_SAVE[outcome]) entry.note = outcome;
   S.done[cid] = Object.assign({ outcome, by: S.me, at: new Date().toISOString(), saving: true }, extra || {}); draw();
   try {
     const r = await call({ action: 'addLog', token: S.token, entry });
@@ -165,48 +183,70 @@ async function log(cid, client, outcome, extra) {
   } catch (e) { S.done[cid].saving = false; S.done[cid].failed = true; }
   draw();
 }
-function markIrrelevant(cid, reason) {
-  const L = listNow(), it = [...(L.follow || []), ...(L.fishing || [])].find(x => x.cid === cid);
-  S.irr = null;
-  log(cid, it ? it.name : '', 'Irrelevant', { note: reason, play: it ? it.play : '' });
+// the lead's spot check of somebody else's Done, saved in the same log
+async function check(x, ok) {
+  const key = x.at + '|' + x.cid;
+  S.checked[key] = { ok, by: S.me, at: new Date().toISOString(), saving: true }; draw();
+  const entry = { cid: x.cid, client: x.client, outcome: 'Other', play: 'check', channel: 'Check', note: `${ok ? 'Done right' : 'Not done'} | ${x.outcome} by ${x.by} | ${x.at}` };
+  try { const r = await call({ action: 'addLog', token: S.token, entry }); S.checked[key].saving = false; S.checked[key].failed = !(r && r.ok); }
+  catch (e) { S.checked[key].saving = false; S.checked[key].failed = true; }
+  draw();
+}
+function findClient(cid) {
+  const L = listNow();
+  for (const a of [L.today, L.active, L.ending, L.unbooked, L.fishing, L.updates]) for (const x of a || []) if (x.cid === cid) return x;
+  return null;
 }
 
-// ===== data for the screen =====
+// ===== data for the screen (0.6 lists, or 0.5 lists until the reception computer updates) =====
+const snapOf = d => (isTeam(d) ? d.snap : d) || {};
+const version = d => +(isTeam(d) ? d.snap && d.snap.v : d.v) || 0;
+function norm(L) {
+  if (!L || L.ending || L.unbooked) return L;
+  const W = L.week || {}, today = todayOf();
+  const nudge = a => (!a.nextD && a.status !== 'paused' ? `${a.left} left and nothing booked. Call them to book.` : '');
+  return Object.assign({}, L, {
+    active: (L.active || []).filter(a => a.status !== 'expired').map(a => Object.assign({ nudge: nudge(a) }, a)),
+    ending: (W.ending || []).map(e => Object.assign({}, e, { why: String(e.why || '').replace(/^Expires/, 'Package ends') })),
+    unbooked: (W.unbooked || []).map(u => Object.assign({ nudge: `${u.left} left and nothing booked. Call them to book.` }, u)),
+    updates: L.done || [], week: { days: (W.days || []).filter(dy => dy.d !== today) }, today: (L.today || []).map(t => Object.assign({}, t, { label: t.label === 'First visit' ? 'New client' : t.label }))
+  });
+}
 const listOf = (d, who) => isTeam(d) ? (who === 'Reception' ? d.snap.reception : (d.snap.rs || {})[who]) : d.list;
-const listNow = () => listOf(S.data, S.who) || {};
-const todayOf = () => (S.data && (isTeam(S.data) ? S.data.snap && S.data.snap.today : S.data.today)) || new Date().toISOString().slice(0, 10);
+const listNow = () => norm(listOf(S.data, S.who)) || {};
+const todayOf = () => (S.data && (isTeam(S.data) ? S.data.snap && S.data.snap.today : S.data.today)) || uaeToday();
 const madeAt = () => S.data && (isTeam(S.data) ? S.data.snap && S.data.snap.at : S.data.at);
 const readOnly = () => isTeam(S.data) && S.who !== S.data.name;
 function statusOf(it) {
   const d = S.done[it.cid];
   if (d) {
-    if (d.outcome === 'Irrelevant') return { cls: '', html: `<span class="pill">Irrelevant${d.note ? ': ' + esc(d.note) : ''}</span>`, done: true };
-    return { cls: '', html: `<span class="pill ok">${esc(d.outcome)}${d.by && d.by !== S.me ? ' by ' + esc(d.by) : ''}${d.saving ? '…' : ''}${d.failed ? ' (not saved)' : ''}</span>`, done: true };
+    if (d.outcome === 'Irrelevant') return { html: `<span class="pill">Irrelevant${d.note ? ': ' + esc(d.note) : ''}</span>`, done: true };
+    return { html: `<span class="pill ok">${esc(d.outcome)}${d.by && d.by !== S.me ? ' by ' + esc(d.by) : ''}${d.saving ? '…' : ''}${d.failed ? ' (not saved)' : ''}</span>`, done: true };
   }
-  if (it.red) { const n = it.since ? daysSince(todayOf(), it.since) : 2; return { cls: 'redrow', html: `<span class="pill red">Not contacted, ${n} days</span>`, red: true }; }
-  if (it.picked) return { cls: '', html: '<span class="pill t">Reception today</span>' };
-  if (it.quiet && it.contact) return { cls: '', html: `<span class="pill ok">${esc(it.contact.split(':')[0].replace(/ by .*$/, '').replace(/ \(.*$/, '').slice(0, 30))}</span>` };
-  return { cls: '', html: '<span class="pill">In the queue</span>' };
+  if (it.contact) return { html: `<span class="pill">${esc(it.contact.split(':')[0].replace(/ \(.*$/, '').slice(0, 34))}</span>` };
+  return { html: '' };
+}
+function doneHtml(it, kind) {
+  if (readOnly() || S.done[it.cid]) return '';
+  return `<div class="hint" style="margin:8px 0 0">What did you do? It is saved with your name and checked against the CRM.</div><div class="acts">${OUTS[kind].map(o => `<button class="btn sm" data-log="${esc(o)}" data-cid="${esc(it.cid)}" data-play="rs-${kind}">${esc(o)}</button>`).join('')}</div>`;
 }
 function irrelevantHtml(it) {
   if (readOnly() || S.done[it.cid]) return '';
-  if (S.irr !== it.cid) return `<div class="acts"><button class="btn ghost" onclick="event.stopPropagation();S.irr='${it.cid}';draw()">Irrelevant</button></div>`;
-  return `<div class="hint" style="margin:8px 0 0">Why should reception skip this client? They come off the lists for 6 months.</div><div class="reasons">${REASONS.map(r => `<button class="btn y" onclick="event.stopPropagation();markIrrelevant('${it.cid}','${esc(r)}')">${esc(r)}</button>`).join('')}<button class="btn" onclick="event.stopPropagation();S.irr=null;draw()">Cancel</button></div>`;
+  if (S.irr !== it.cid) return `<div class="acts"><button class="btn ghost" data-irr="${esc(it.cid)}">Irrelevant</button></div>`;
+  return `<div class="hint" style="margin:8px 0 0">Why should this client be skipped? They come off the lists for 6 months.</div><div class="reasons">${REASONS.map(r => `<button class="btn y" data-reason="${esc(r)}" data-cid="${esc(it.cid)}">${esc(r)}</button>`).join('')}<button class="btn" data-irr="">Cancel</button></div>`;
 }
 const chips = a => a && a.length ? `<div class="chips">${a.map(c => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : '';
 const toggle = id => `onclick="S.open['${id}']=!S.open['${id}'];draw()"`;
-
-function followRow(it, idp) {
-  const st = statusOf(it), id = idp + it.cid;
-  return `<div class="row ${st.cls} ${st.done ? 'done' : ''} ${S.open[id] ? 'open' : ''}" ${toggle(id)}>
-    <div class="r1"><span class="nm">${esc(it.name)}</span>${st.html}</div>
-    <div class="sub"><span class="pill y">${esc(it.label)}</span> ${esc(it.last ? 'Last visit ' + it.last : '')}</div>
-    <div class="more"><p>${esc(it.reason)}</p>${chips(it.chips)}${it.tel ? `<p><span class="k">Phone</span>${esc(it.tel)}</p>` : ''}${it.contact ? `<p><span class="k">Last contact</span>${esc(it.contact)}</p>` : ''}${irrelevantHtml(it)}</div>
-  </div>`;
-}
 function capped(key, rows, n) {
   if (S.all[key] || rows.length <= n) return rows.join('');
   return rows.slice(0, n).join('') + `</div><button class="btn showall" onclick="S.all['${key}']=true;draw()">Show all ${rows.length}</button><div class="list" style="display:none">`;
+}
+// The lists carry the day they were made for. If that is not today on this phone, say so.
+function dayBanner() {
+  const t = todayOf(), now = uaeToday();
+  if (!t || t === now) return '';
+  if (t < now) return `<div class="banner">These lists are from ${esc(fmtD(t))}. Today's lists arrive once the reception computer opens the CRM.</div>`;
+  return `<div class="banner">These lists are dated ${esc(fmtD(t))}, which is not today. Ask reception to check the date and time on the reception computer.</div>`;
 }
 
 // ===== screens =====
@@ -215,18 +255,15 @@ function draw() {
   if (!S.token) { app.innerHTML = loginHtml(); const f = document.getElementById('f'); if (f) f.onsubmit = login; return; }
   if (!S.data) { app.innerHTML = `<header><div class="top"><div><div class="brand">reSTART</div><h1>Loading</h1></div></div></header><main>${S.err ? `<div class="err">${esc(S.err)}</div><button class="btn" onclick="load()">Try again</button> <button class="btn" onclick="signOut()">Sign out</button>` : '<div class="empty">Loading your clients…</div>'}</main>`; return; }
   const d = S.data;
-  if (!d.empty && (isTeam(d) ? d.snap && d.snap.v : d.v) !== 5) {
-    app.innerHTML = headerHtml(d.name, []) + `<main><div class="empty">The new lists arrive once the reception computer runs the updated add on (0.5). Check back in a few minutes.</div></main>`; return;
+  if (!d.empty && version(d) < 5) {
+    app.innerHTML = headerHtml(d.name, false) + `<main><div class="empty">The new lists arrive once the reception computer runs the updated add on. Check back in a few minutes.</div></main>`; return;
   }
   if (isTeam(d) && !S.who) { app.innerHTML = teamHtml(d); return; }
   const name = isTeam(d) ? S.who : d.name, L = listNow();
-  if (d.empty || !L) { app.innerHTML = headerHtml(name, []) + `<main><div class="empty">No lists yet. They appear once the reception computer has the CRM open.</div></main>`; return; }
-  if (name === 'Reception') { app.innerHTML = headerHtml('Reception', []) + `<main>${receptionHtml(L)}</main>`; return; }
-  const c = L.counts || {};
-  const tabs = [['today', 'Today', (L.today || []).length], ['week', 'This week', ''], ['active', 'Active', c.active || 0], ['fishing', 'Fishing', c.fishing || (L.fishing || []).length]];
-  if (!tabs.some(t => t[0] === S.tab)) S.tab = 'today';
-  const body = S.tab === 'week' ? weekHtml(L) : S.tab === 'active' ? activeHtml(L) : S.tab === 'fishing' ? fishingHtml(L) : todayHtml(L);
-  app.innerHTML = headerHtml(name, tabs) + `<main>${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${body}</main>`;
+  if (d.empty || !L || !Object.keys(L).length) { app.innerHTML = headerHtml(name, false) + `<main><div class="empty">No lists yet. They appear once the reception computer has the CRM open.</div></main>`; return; }
+  if (name === 'Reception') { app.innerHTML = headerHtml('Reception', false) + `<main>${receptionHtml(L)}</main>`; return; }
+  const body = S.tab === 'active' ? activeHtml(L) : S.tab === 'ending' ? endingHtml(L) : S.tab === 'unbooked' ? unbookedHtml(L) : S.tab === 'fishing' ? fishingHtml(L) : todayHtml(L);
+  app.innerHTML = headerHtml(name, true) + `<main>${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${dayBanner()}${body}</main>`;
 }
 function headerHtml(name, tabs) {
   const d = S.data, at = madeAt(), team = isTeam(d);
@@ -234,100 +271,173 @@ function headerHtml(name, tabs) {
     <h1>${team ? '<a href="#" onclick="S.who=null;draw();return false">‹</a>' : ''}${esc(team && name !== d.name ? name : 'Hi ' + name)}</h1>
     <div class="upd">Lists updated ${at ? esc(fmtDay(at) + ', ' + fmtTime(at)) : 'not yet'}</div></div>
     <button class="hbtn" onclick="load()">${S.busy ? '…' : 'Refresh'}</button>${team ? '' : '<button class="hbtn" onclick="signOut()">Sign out</button>'}</div>
-    ${tabs.length ? `<nav>${tabs.map(t => `<button class="${S.tab === t[0] ? 'on' : ''}" onclick="S.tab='${t[0]}';ls.set('tab','${t[0]}');window.scrollTo(0,0);draw()">${esc(t[1])}${t[2] !== '' ? `<b>${t[2]}</b>` : ''}</button>`).join('')}</nav>` : '<div style="height:12px"></div>'}</header>`;
+    ${tabs ? `<nav>${TABS.map(t => `<button class="${S.tab === t[0] ? 'on' : ''}" onclick="S.tab='${t[0]}';ls.set('tab','${t[0]}');window.scrollTo(0,0);draw()">${esc(t[1])}</button>`).join('')}</nav>` : '<div style="height:12px"></div>'}</header>`;
 }
 function loginHtml() {
-  return `<div class="login"><div class="brand">reSTART</div><h1>Your clients</h1><div class="upd">Who is in today, your week, and who needs you.</div>
-    <form id="f"><label for="name">Your name</label><select id="name">${NAMES.map(n => `<option ${n === (S.pick || S.me) ? 'selected' : ''}>${n}</option>`).join('')}</select>
+  return `<div class="login"><div class="brand">reSTART</div><h1>Your clients</h1><div class="upd">Who is in today, your active clients, and who to call.</div>
+    <form id="f"><label for="name">Your name</label><input id="name" list="names" autocomplete="username" autocapitalize="words" value="${esc(S.pick || S.me || '')}" required><datalist id="names">${NAMES.map(n => `<option value="${n}">`).join('')}</datalist>
     <label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" required>
     ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}<button class="btn fill" type="submit">${S.busy ? 'Signing in…' : 'Sign in'}</button></form></div>`;
 }
 
 function todayHtml(L) {
-  const follow = L.follow || [], fish = L.fishing || [], all = follow.concat(fish);
-  const isRed = x => x.red && !S.done[x.cid];
-  const red = all.filter(isRed), picked = all.filter(x => x.picked && !isRed(x));
-  const queue = follow.filter(x => !x.picked && !isRed(x));
-  const room = (L.today || []).map(t => { const id = 'r' + t.cid + t.time; return `<div class="row ${S.open[id] ? 'open' : ''}" ${toggle(id)}>
-      <div class="r1"><span class="time">${esc(t.time)}</span><span class="nm">${esc(t.name)}</span>${t.tag ? `<span class="pill y">${esc(t.label)}</span>` : ''}</div>
-      <div class="sub">${esc(t.what)}${t.balance ? ' · ' + esc(t.balance) : ''}</div>
-      <div class="more">${t.rsAction ? `<p><span class="k">In the room</span>${esc(t.rsAction)}</p>` : ''}${t.plan ? `<p><span class="k">Plan</span>${esc(t.plan)}</p>` : ''}${t.lastForm ? `<p><span class="k">Last time</span>${esc(t.lastForm)}</p>` : ''}${chips(t.chips)}</div></div>`; });
-  const done = (L.done || []).slice(0, 25).map(x => `<div class="row"><div class="r1"><span class="nm">${esc(x.name)}</span><span class="pill ok">${esc(x.outcome)}</span></div><div class="sub">${esc(fmtShort(x.at))}${x.by ? ' by ' + esc(x.by) : ''}${x.callBack ? ' · call back ' + esc(ymd(x.callBack)) : ''}</div></div>`);
-  return `<div class="tiles"><div class="tile y"><b>${(L.today || []).length}</b><span>in the room today</span></div><div class="tile"><b>${picked.length}</b><span>reception contacts today</span></div>
-      <div class="tile ${red.length ? 'red' : ''}"><b>${red.length}</b><span>not contacted for 2 days</span></div><div class="tile"><b>${follow.length}</b><span>open follow ups</span></div></div>
-    <h2>In the room today <span class="n">${room.length}</span></h2>${room.length ? `<div class="list">${room.join('')}</div>` : '<div class="list"><div class="empty">Nobody booked with you today.</div></div>'}
-    ${red.length ? `<h2 class="red">Not contacted for 2 days <span class="n">${red.length}</span></h2><div class="hint">Reception took these on and nobody has been in touch yet. Have a word with reception.</div><div class="list">${red.map(x => followRow(x, 'd')).join('')}</div>` : ''}
-    <h2>Reception contacts today <span class="n">${picked.length}</span></h2><div class="hint">Reception sends the messages. You see the outcome here. Tap a client for details, or Irrelevant if they should be skipped.</div>
-    <div class="list">${picked.length ? picked.map(x => followRow(x, 'p')).join('') : '<div class="empty">None of your clients are on reception\'s list today.</div>'}</div>
-    <h2>All your follow ups <span class="n">${queue.length}</span></h2><div class="hint">Most important first. Reception works down this list.</div>
-    <div class="list">${queue.length ? capped('queue', queue.map(x => followRow(x, 'q')), 15) : '<div class="empty">Nothing open.</div>'}</div>
-    <h2>Contacted lately <span class="n">${(L.done || []).length}</span></h2><div class="list">${done.length ? done.join('') : '<div class="empty">No contacts logged in the last 14 days.</div>'}</div>`;
-}
-function weekHtml(L) {
-  const W = L.week || { days: [], ending: [], unbooked: [], due: [] };
-  const days = (W.days || []).map(dy => `<div class="dayh">${esc(dy.label)}<span>${plural(dy.sessions.length, 'session', 'sessions')}</span></div>` +
-    (dy.sessions.length ? `<div class="list">${dy.sessions.map(x => `<div class="row"><div class="r1"><span class="time">${esc(x.time)}</span><span class="nm">${esc(x.name)}</span>${x.todo ? `<span class="pill y">${esc(x.todo)}</span>` : ''}</div><div class="sub">${esc(x.what)}</div></div>`).join('')}</div>` : '<div class="list"><div class="empty">Nothing booked yet.</div></div>')).join('');
-  const ending = (W.ending || []).map(x => `<div class="row"><div class="r1"><span class="nm">${esc(x.name)}</span><span class="pill y">${esc(x.why)}</span></div><div class="sub">${esc(x.left)} left${x.next ? ' · next ' + esc(x.next) : ' · nothing booked'}</div></div>`);
-  const unbooked = (W.unbooked || []).map(x => `<div class="row"><div class="r1"><span class="nm">${esc(x.name)}</span><span class="pill">${esc(x.left)}</span></div><div class="sub">${x.last ? 'Last visit ' + esc(x.last) : 'No visit yet'}${x.expires ? ' · valid until ' + esc(x.expires) : ''}</div></div>`);
-  const due = (W.due || []).map(x => `<div class="row"><div class="r1"><span class="nm">${esc(x.name)}</span><span class="pill y">${esc(x.label)}</span></div><div class="sub">${esc(x.when)} · ${esc(x.reason)}</div></div>`);
-  return `<h2>Your week</h2><div class="hint">Your sessions for the next 7 days and what to do in each one.</div>${days}
-    <h2>Packages ending this week <span class="n">${ending.length}</span></h2><div class="hint">Have the renewal talk before it runs out.</div><div class="list">${ending.length ? ending.join('') : '<div class="empty">No packages end this week.</div>'}</div>
-    <h2>Active, nothing booked <span class="n">${unbooked.length}</span></h2><div class="hint">Book them in when you see them, or ask reception.</div><div class="list">${unbooked.length ? capped('unbooked', unbooked, 12) : '<div class="empty">Everyone active has a booking.</div>'}</div>
-    <h2>Follow ups this week <span class="n">${due.length}</span></h2><div class="list">${due.length ? capped('due', due, 12) : '<div class="empty">Nothing due this week.</div>'}</div>`;
+  const t = todayOf(), isToday = t === uaeToday();
+  const room = (L.today || []).map(x => { const id = 'r' + x.cid + x.time; return `<div class="row ${S.open[id] ? 'open' : ''}" ${toggle(id)}>
+      <div class="r1"><span class="time">${esc(x.time)}</span><span class="nm">${esc(x.name)}</span>${x.tag ? `<span class="pill y">${esc(x.label)}</span>` : ''}</div>
+      <div class="sub">${esc(x.what)}${x.balance ? ' · ' + esc(x.balance) : ''}</div>
+      <div class="more">${x.rsAction ? `<p><span class="k">In the room</span>${esc(x.rsAction)}</p>` : ''}${x.plan ? `<p><span class="k">Plan</span>${esc(x.plan)}</p>` : ''}${x.lastForm ? `<p><span class="k">Last time</span>${esc(x.lastForm)}</p>` : ''}${chips(x.chips)}</div></div>`; });
+  const days = ((L.week || {}).days || []).filter(dy => dy.sessions && dy.sessions.length);
+  const week = days.map(dy => `<div class="dayh">${esc(dy.label)}</div><div class="list">${dy.sessions.map(x => `<div class="row"><div class="r1"><span class="time">${esc(x.time)}</span><span class="nm">${esc(x.name)}</span>${x.todo ? `<span class="pill y">${esc(x.todo)}</span>` : ''}</div><div class="sub">${esc(x.what)}</div></div>`).join('')}</div>`).join('');
+  const ups = (L.updates || []).slice(0, 10).map(x => `<div class="row"><div class="r1"><span class="nm">${esc(x.name)}</span><span class="pill ok">${esc(x.outcome)}</span></div><div class="sub">${esc(fmtShort(x.at))}${x.by ? ' by ' + esc(x.by) : ''}${x.callBack ? ' · call back ' + esc(ymd(x.callBack)) : ''}</div></div>`);
+  return `<h2>In the room ${isToday ? 'today' : 'on ' + esc(fmtD(t))}</h2><div class="hint">Tap a client for what to do in the session.</div>
+    <div class="list">${room.length ? room.join('') : '<div class="empty">Nobody booked with you.</div>'}</div>
+    ${days.length ? (S.week ? `<h2>Rest of the week</h2>${week}<button class="btn showall" onclick="S.week=false;draw()">Hide the rest of the week</button>` : `<button class="btn showall" onclick="S.week=true;draw()">Show the rest of the week</button>`) : ''}
+    <h2>Latest on your clients</h2><div class="hint">What reception and you logged in the last 14 days.</div><div class="list">${ups.length ? ups.join('') : '<div class="empty">Nothing logged lately.</div>'}</div>`;
 }
 function activeHtml(L) {
-  const rows = (L.active || []).slice(), s = S.sort, c = L.counts || {};
-  const val = { name: a => a.name.toLowerCase(), total: a => a.total, last: a => a.lastD || '0', spent: a => a.spent, exp: a => a.exp || '9' };
+  const rows = (L.active || []).slice(), s = S.sort;
+  const val = { name: a => a.name.toLowerCase(), total: a => a.total, last: a => a.lastD || '0', next: a => a.nextD || '9' };
+  if (!val[s.key]) s.key = 'next';
   rows.sort((a, b) => { const x = val[s.key](a), y = val[s.key](b); return (x < y ? -1 : x > y ? 1 : 0) * s.dir; });
-  const first = { name: 1, total: 1, last: 1, spent: -1, exp: 1 };
+  const first = { name: 1, total: -1, last: 1, next: 1 };
   const th = (key, label, cls) => `<span class="${cls || ''} ${s.key === key ? 's' + (s.dir < 0 ? ' up' : '') : ''}" onclick="S.sort={key:'${key}',dir:S.sort.key==='${key}'?-S.sort.dir:${first[key]}};draw()">${label}</span>`;
-  const sumLeft = rows.reduce((a, x) => a + (x.total || 0), 0);
-  const body = rows.map(a => { const id = 'a' + a.cid; return `<div class="tr ${S.open[id] ? 'open' : ''}" ${toggle(id)}>
-      <span class="nm">${esc(a.name)}</span><span class="c num">${sessions(a)}</span><span class="c num">${esc(a.last || 'None')}</span><span class="c num">${esc(k(a.spent))}</span><span class="c num">${esc(a.status === 'paused' ? 'Paused' : a.expires || '')}</span>
-      <div class="more"><p><span class="k">Package</span>${esc(a.pkg)}: ${esc(a.left)} left${a.status === 'expired' ? ' (expired, in the 60 day grace)' : ''}</p>
-      <p><span class="k">Next booking</span>${esc(a.next || 'Nothing booked')}</p><p><span class="k">Member since</span>${esc(a.since || 'Not known')} · spent AED ${esc(Math.round(a.spent).toLocaleString('en'))} in total</p>
-      ${a.plan ? `<p><span class="k">Plan</span>${esc(a.plan)}</p>` : ''}${a.tel ? `<p><span class="k">Phone</span>${esc(a.tel)}</p>` : ''}</div></div>`; }).join('');
-  return `<div class="tiles"><div class="tile y"><b>${rows.length}</b><span>active clients</span></div><div class="tile"><b>${c.bookedAhead || 0}</b><span>booked ahead</span></div>
-      <div class="tile ${c.unbooked ? 'red' : ''}"><b>${c.unbooked || 0}</b><span>nothing booked</span></div><div class="tile"><b>${Math.round(sumLeft)}</b><span>sessions left in total</span></div></div>
-    <h2>Active clients</h2><div class="hint">Tap a column to sort. SM is sports massage, RM is recovery modality. Tap a client for the package, next booking and phone.</div>
-    <div class="list tbl t-active"><div class="th">${th('name', 'Client')}${th('total', 'Left', 'num')}${th('last', 'Last', 'num')}${th('spent', 'Spent', 'num')}${th('exp', 'Expires', 'num')}</div>${body || '<div class="empty">No active clients.</div>'}</div>`;
+  const body = rows.map(a => { const id = 'a' + a.cid, st = statusOf(a); return `<div class="tr ${st.done ? 'done' : ''} ${S.open[id] ? 'open' : ''}" ${toggle(id)}>
+      <span class="nm">${esc(a.name)}${a.nudge && !st.done ? `<span class="nudge">${esc(a.nudge)}</span>` : ''}${st.html ? `<span class="nudge">${st.html}</span>` : ''}</span><span class="c num">${sessions(a)}</span><span class="c num">${esc(a.last || 'None')}</span><span class="c num">${esc(a.status === 'paused' ? 'Paused' : a.next || 'Nothing')}</span>
+      <div class="more"><p><span class="k">Package</span>${esc(a.pkg)}: ${esc(a.left)} left</p>
+      <p><span class="k">Member since</span>${esc(a.since || 'Not known')} · spent AED ${esc(Math.round(a.spent || 0).toLocaleString('en'))} in total</p>
+      ${a.plan ? `<p><span class="k">Plan</span>${esc(a.plan)}</p>` : ''}${a.tel ? `<p><span class="k">Phone</span>${esc(a.tel)}</p>` : ''}${a.nudge && !a.nextD ? doneHtml(a, 'unbooked') : ''}</div></div>`; }).join('');
+  return `<h2>Active clients <span class="n">${rows.length}</span></h2><div class="hint">Sessions left after today. SM is sports massage, RM is recovery modality. Yellow lines need a call. Tap a column to sort, tap a client for details.</div>
+    <div class="list tbl t-active"><div class="th">${th('name', 'Client')}${th('total', 'Left', 'num')}${th('last', 'Last', 'num')}${th('next', 'Next', 'num')}</div>${body || '<div class="empty">No active clients.</div>'}</div>`;
+}
+function endingHtml(L) {
+  const rows = (L.ending || []).map(x => { const id = 'e' + x.cid, st = statusOf(x); return `<div class="row ${st.done ? 'done' : ''} ${S.open[id] ? 'open' : ''}" ${toggle(id)}>
+      <div class="r1"><span class="nm">${esc(x.name)}</span>${st.html || `<span class="pill y">${esc(x.why)}</span>`}</div>
+      <div class="sub">${esc(x.left)} left${x.next ? ' · next ' + esc(x.next) : ' · nothing booked'}</div>
+      <div class="more">${x.pkg ? `<p><span class="k">Package</span>${esc(x.pkg)}</p>` : ''}${x.tel ? `<p><span class="k">Phone</span>${esc(x.tel)}</p>` : ''}${doneHtml(x, 'ending')}</div></div>`; });
+  return `<h2>Ending this week <span class="n">${rows.length}</span></h2><div class="hint">Their package runs out this week. Have the renewal talk in the last session: what the next block should work on and how many sessions.</div>
+    <div class="list">${rows.length ? rows.join('') : '<div class="empty">No packages end this week.</div>'}</div>`;
+}
+function unbookedHtml(L) {
+  const rows = (L.unbooked || []).map(x => { const id = 'u' + x.cid, st = statusOf(x); return `<div class="row ${st.done ? 'done' : ''} ${S.open[id] ? 'open' : ''}" ${toggle(id)}>
+      <div class="r1"><span class="nm">${esc(x.name)}</span>${st.html || `<span class="pill">${esc(x.left)}</span>`}</div>
+      <div class="sub">${x.last ? 'Last visit ' + esc(x.last) : 'No visit yet'}</div>${x.nudge && !st.done ? `<div class="nudge">${esc(x.nudge)}</div>` : ''}
+      <div class="more">${x.pkg ? `<p><span class="k">Package</span>${esc(x.pkg)}</p>` : ''}${x.tel ? `<p><span class="k">Phone</span>${esc(x.tel)}</p>` : ''}${doneHtml(x, 'unbooked')}</div></div>`; });
+  return `<h2>Active, nothing booked <span class="n">${rows.length}</span></h2><div class="hint">They have sessions left and nothing in the schedule. Call or message them to book, then tap what you did.</div>
+    <div class="list">${rows.length ? capped('unbooked', rows, 25) : '<div class="empty">Everyone active has a booking.</div>'}</div>`;
 }
 function fishingHtml(L) {
   const f = L.fishing || [], total = (L.counts || {}).fishing || f.length;
-  const body = f.map(it => { const st = statusOf(it), id = 'f' + it.cid; return `<div class="tr ${st.cls} ${st.done ? 'done' : ''} ${S.open[id] ? 'open' : ''}" ${toggle(id)}>
+  const body = f.map(it => { const st = statusOf(it), id = 'f' + it.cid; return `<div class="tr ${st.done ? 'done' : ''} ${S.open[id] ? 'open' : ''}" ${toggle(id)}>
       <span class="nm">${esc(it.name)}</span><span class="c num">${esc(it.last)}</span><span class="c num">${esc(k(it.spent))}</span><span class="c" style="text-align:right">${st.html}</span>
-      <div class="more"><p>${esc(it.reason)}</p>${chips(it.chips)}${it.tel ? `<p><span class="k">Phone</span>${esc(it.tel)}</p>` : ''}${it.contact ? `<p><span class="k">Last contact</span>${esc(it.contact)}</p>` : ''}${irrelevantHtml(it)}</div></div>`; }).join('');
-  return `<h2>Fishing <span class="n">${total}</span></h2><div class="hint">Your clients who haven't been back for 3 to 24 months, biggest spenders first. Reception contacts them. Tap Irrelevant if one should be skipped.${total > f.length ? ` Showing the top ${f.length}.` : ''}</div>
+      <div class="more"><p>${esc(it.reason)}</p>${chips(it.chips)}${it.tel ? `<p><span class="k">Phone</span>${esc(it.tel)}</p>` : ''}${it.contact ? `<p><span class="k">Last contact</span>${esc(it.contact)}</p>` : ''}${doneHtml(it, 'fishing')}${irrelevantHtml(it)}</div></div>`; }).join('');
+  return `<h2>Fishing <span class="n">${total}</span></h2><div class="hint">Your clients who haven't been back for 3 to 24 months, biggest spenders first. Reception contacts them too. If nobody answers, they come back on the list after a month.${total > f.length ? ` Showing the top ${f.length}.` : ''}</div>
     <div class="list tbl t-fish"><div class="th"><span>Client</span><span class="num">Last</span><span class="num">Spent</span><span class="num">Status</span></div>${body || '<div class="empty">Nobody to fish for right now.</div>'}</div>`;
 }
 function receptionHtml(L) {
   const m = L.message || [];
   return `<h2>Reception contacts today <span class="n">${m.length}</span></h2><div class="hint">${(L.counts || {}).open || 0} open follow ups in total, ${(L.counts || {}).fishing || 0} of them Fishing.</div>
-    <div class="list">${m.length ? m.map(it => { const st = statusOf(it); return `<div class="row ${st.cls} ${st.done ? 'done' : ''}"><div class="r1"><span class="nm">${esc(it.name)}</span>${st.html}</div><div class="sub"><span class="pill y">${esc(it.label)}</span> ${esc(it.owner ? it.owner + "'s client" : 'No RS')}</div></div>`; }).join('') : '<div class="empty">Nothing on the list today.</div>'}</div>`;
+    <div class="list">${m.length ? m.map(it => { const st = statusOf(it); return `<div class="row ${st.done ? 'done' : ''}"><div class="r1"><span class="nm">${esc(it.name)}</span>${st.html}</div><div class="sub"><span class="pill y">${esc(it.label)}</span> ${esc(it.owner ? it.owner + "'s client" : 'No RS')}</div></div>`; }).join('') : '<div class="empty">Nothing on the list today.</div>'}</div>`;
+}
+
+// ===== team view: owners, the RS lead and the reception lead =====
+const evidenceOf = x => {
+  const ev = x.ev || {};
+  if (x.play === 'fix') {
+    if (/^Nothing to fix/.test(x.note || '')) return { cls: '', t: 'Marked correct as it is' };
+    if (/^Undone/.test(x.note || '')) return { cls: '', t: 'Undone' };
+    return ev.fix === 'still' ? { cls: 'red', t: 'Marked fixed, still showing in the CRM', bad: true } : ev.fix === 'gone' ? { cls: 'ok', t: 'Fixed in the CRM', good: true } : { cls: '', t: 'Fix the record' };
+  }
+  if (ev.bk) return { cls: 'ok', t: 'Booking made for ' + fmtD(ev.bk), good: true };
+  if (ev.paid) return { cls: 'ok', t: 'Paid AED ' + Number(ev.paid).toLocaleString('en') + ' on ' + fmtD(ev.paidD), good: true };
+  if (ev.came) return { cls: 'ok', t: 'Came in ' + fmtD(ev.came), good: true };
+  if (x.outcome === 'Booked') return { cls: 'red', t: 'Marked booked, no booking in the CRM', bad: true };
+  return { cls: '', t: 'Nothing in the CRM since' };
+};
+function checkResults(d) {
+  const out = {};
+  for (const l of d.log || []) if (l.play === 'check') { const p = String(l.note || '').split(' | '); if (p.length >= 3) out[p[2] + '|' + l.cid] = { ok: /^Done right/.test(p[0]), by: l.by, at: l.at }; }
+  for (const [key, v] of Object.entries(S.checked)) out[key] = v;
+  return out;
+}
+// three a day, the same for everyone who opens it that day: from yesterday's outcomes the CRM cannot confirm
+const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; };
+function spotPicks(items, today) {
+  const days = [...new Set(items.map(x => localDay(x.at)))].filter(dy => dy < today).sort().reverse();
+  const pickDay = days[0];
+  if (!pickDay) return { pickDay: null, picks: [] };
+  const pool = items.filter(x => localDay(x.at) === pickDay && x.play !== 'fix' && !evidenceOf(x).good && x.outcome !== 'Other')
+    .map(x => ({ x, h: hash(today + '|' + x.at + '|' + x.cid) })).sort((a, b) => a.h - b.h).map(o => o.x);
+  const picks = [], people = new Set();
+  for (const x of pool) { if (picks.length >= 3) break; if (!people.has(x.by)) { picks.push(x); people.add(x.by); } }
+  for (const x of pool) { if (picks.length >= 3) break; if (!picks.includes(x)) picks.push(x); }
+  return { pickDay, picks };
+}
+function checksHtml(d) {
+  const snap = d.snap || {}, items = (snap.checks || []).slice().sort((a, b) => (a.at < b.at ? 1 : -1)), today = snap.today || uaeToday();
+  if (version(d) < 6) return `<h2>Checks</h2><div class="list"><div class="empty">Checks start once the reception computer runs add on 0.6.</div></div>`;
+  const res = checkResults(d), { pickDay, picks } = spotPicks(items, today);
+  const pickRow = x => {
+    const key = x.at + '|' + x.cid, r = res[key];
+    const st = r ? `<span class="pill ${r.ok ? 'ok' : 'red'}">${r.ok ? 'Done right' : 'Not done'}${r.saving ? '…' : ''}${r.failed ? ' (not saved)' : ''}</span>` : '';
+    return `<div class="row open"><div class="r1"><span class="nm">${esc(x.client)}</span>${st}</div>
+      <div class="sub">${esc(x.outcome)} by ${esc(x.by || 'Reception')}, ${esc(fmtDay(x.at))} ${esc(fmtTime(x.at))}${x.rs ? ' · ' + esc(x.rs) + "'s client" : ''}</div>
+      <div class="more">${x.tel ? `<p><span class="k">Phone</span>${esc(x.tel)}</p>` : ''}<p class="hint" style="margin:0">Check the WhatsApp chat or call log on the reception phone, or ask the client.</p>
+      ${r ? '' : `<div class="acts"><button class="btn sm y" data-check="ok" data-key="${esc(key)}">Done right</button><button class="btn sm" data-check="no" data-key="${esc(key)}">Not done</button></div>`}</div></div>`;
+  };
+  // per person, last 7 days
+  const people = {};
+  for (const x of items) {
+    const p = people[x.by || 'Reception'] || (people[x.by || 'Reception'] = { n: 0, ev: 0, fix: 0, still: 0, ok: 0, no: 0 });
+    const e = evidenceOf(x);
+    if (x.play === 'fix') { p.fix++; if (e.bad) p.still++; } else { p.n++; if (e.good) p.ev++; }
+    const r = res[x.at + '|' + x.cid]; if (r) { if (r.ok) p.ok++; else p.no++; }
+  }
+  const prow = Object.entries(people).sort((a, b) => b[1].n + b[1].fix - a[1].n - a[1].fix).map(([n, p]) => `<div class="tr"><span class="nm">${esc(n)}</span><span class="c num">${p.n}</span><span class="c num">${p.ev}</span><span class="c num">${p.fix ? p.fix + (p.still ? ` <span style="color:var(--red)">(${p.still})</span>` : '') : 0}</span><span class="c num">${p.ok}${p.no ? ` / <span style="color:var(--red)">${p.no}</span>` : ''}</span></div>`).join('');
+  const recent = items.slice(0, 120).map(x => { const e = evidenceOf(x); return `<div class="row"><div class="r1"><span class="nm">${esc(x.client)}</span><span class="pill ${e.cls}">${esc(e.t)}</span></div>
+      <div class="sub">${esc(x.play === 'fix' ? (x.note || 'Fix the record') : x.outcome)} by ${esc(x.by || 'Reception')}, ${esc(fmtShort(x.at))} ${esc(fmtTime(x.at))}</div></div>`; });
+  return `<h2>Spot checks <span class="n">${pickDay ? esc(fmtD(pickDay)) : ''}</span></h2>
+    <div class="hint">Three Done marks from the last working day that the CRM cannot confirm on its own, picked at random. Check them and tap the result. Each check is saved with your name.</div>
+    <div class="list">${picks.length ? picks.map(pickRow).join('') : '<div class="empty">Nothing to check: every outcome has a booking or payment behind it.</div>'}</div>
+    <h2>Done in the last 7 days</h2><div class="hint">Outcomes logged by each person, how many have a booking, visit or payment after them in the CRM, Fix the record marks (in red: still showing), and spot checks (right / not done).</div>
+    <div class="list tbl t-people"><div class="th"><span>Person</span><span class="num">Done</span><span class="num">In CRM</span><span class="num">Fixes</span><span class="num">Checked</span></div>${prow || '<div class="empty">Nothing logged yet.</div>'}</div>
+    <h2>Latest outcomes</h2><div class="list">${recent.length ? capped('recent', recent, 15) : '<div class="empty">Nothing logged yet.</div>'}</div>`;
 }
 function teamHtml(d) {
-  const snap = d.snap || { rs: {}, reception: { message: [] } }, today = snap.today || todayOf();
+  const snap = d.snap || { rs: {}, reception: { message: [] } }, today = snap.today || todayOf(), v6 = version(d) >= 6;
   const opened = {}; for (const s of d.staff || []) opened[s.name] = s.lastOpened;
-  const logT = (d.log || []).filter(l => String(l.at).slice(0, 10) === today && l.outcome !== 'Irrelevant');
+  const logT = (d.log || []).filter(l => localDay(l.at) === uaeToday() && l.outcome !== 'Irrelevant' && !/^(check)$/.test(l.play || ''));
   const names = Object.keys(snap.rs || {}).sort();
-  const rows = names.map(n => { const c = (snap.rs[n] || {}).counts || {}; return `<div class="tr" onclick="S.who='${esc(n)}';S.tab='today';draw()">
-      <span class="nm">${esc(n)}</span><span class="c num">${c.follow || 0}</span><span class="c num" style="color:${c.red ? 'var(--red)' : 'inherit'}">${c.red || 0}</span><span class="c num">${c.contacted7 || 0}</span><span class="c num">${esc(opened[n] ? ymd(opened[n]).replace(/ \d{1,2}:\d{2}$/, '') : 'Never')}</span></div>`; }).join('');
+  const rows = names.map(n => { const L = norm(snap.rs[n]) || {}, c = (snap.rs[n] || {}).counts || {}; return `<div class="tr" onclick="S.who='${esc(n)}';S.tab='today';draw()">
+      <span class="nm">${esc(n)}</span><span class="c num">${c.active != null ? c.active : (L.active || []).length}</span><span class="c num">${c.unbooked != null ? c.unbooked : (L.unbooked || []).length}</span><span class="c num">${c.ending != null ? c.ending : (L.ending || []).length}</span><span class="c num">${c.mine7 != null ? c.mine7 : 0}</span><span class="c num">${esc(opened[n] ? ymd(opened[n]).replace(/ \d{1,2}:\d{2}$/, '') : 'Never')}</span></div>`; }).join('');
   const irr = (d.log || []).filter(l => l.outcome === 'Irrelevant').slice(-40).reverse();
-  const recent = (d.log || []).filter(l => l.outcome !== 'Irrelevant').slice(-25).reverse();
-  const tot = names.reduce((a, n) => { const c = (snap.rs[n] || {}).counts || {}; a.red += c.red || 0; a.follow += c.follow || 0; return a; }, { red: 0, follow: 0 });
+  const items = (snap.checks || []), { picks } = spotPicks(items.slice(), today), res = checkResults(d);
+  const toCheck = picks.filter(x => !res[x.at + '|' + x.cid]).length;
+  const mineToo = d.role === 'lead' && (snap.rs || {})[d.name];
   return `<header><div class="top"><div style="flex:1"><div class="brand">reSTART</div><h1>Team view</h1><div class="upd">Lists updated ${snap.at ? esc(fmtDay(snap.at) + ', ' + fmtTime(snap.at)) : 'not yet'}</div></div>
       <button class="hbtn" onclick="load()">${S.busy ? '…' : 'Refresh'}</button><button class="hbtn" onclick="signOut()">Sign out</button></div><div style="height:12px"></div></header>
-    <main>${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}
-    <div class="tiles"><div class="tile y"><b>${(snap.reception.message || []).length}</b><span>on reception's list today</span></div><div class="tile"><b>${logT.length}</b><span>contacts logged today</span></div>
-      <div class="tile ${tot.red ? 'red' : ''}"><b>${tot.red}</b><span>not contacted for 2 days</span></div><div class="tile"><b>${irr.length}</b><span>Irrelevant taps (60 days)</span></div></div>
-    ${d.role === 'lead' ? `<h2>Your clients</h2><div class="list"><div class="row" onclick="S.who='${esc(d.name)}';S.tab='today';draw()"><div class="r1"><span class="nm">${esc(d.name)}</span><span class="pill y">Open your dashboard</span></div></div></div>` : ''}
-    <h2>Recovery specialists</h2><div class="hint">Open follow ups, clients not contacted for 2 days, contacts logged for their clients in the last 7 days, and when they last opened the dashboard. Tap one to see their dashboard.</div>
-    <div class="list tbl t-team"><div class="th"><span>RS</span><span class="num">Open</span><span class="num">Red</span><span class="num">Contacted</span><span class="num">Opened</span></div>${rows || '<div class="empty">No lists yet.</div>'}</div>
-    <h2>Reception</h2><div class="list"><div class="row" onclick="S.who='Reception';draw()"><div class="r1"><span class="nm">Reception's list today</span><span class="pill y">${(snap.reception.message || []).length} clients</span></div><div class="sub">${tot.follow} open follow ups across the team</div></div></div>
+    <main>${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${dayBanner()}
+    <div class="tiles"><div class="tile y"><b>${(snap.reception.message || []).length}</b><span>on reception's list today</span></div><div class="tile"><b>${logT.length}</b><span>outcomes logged today</span></div>
+      <div class="tile ${toCheck ? 'y' : ''}"><b>${v6 ? toCheck : 0}</b><span>spot checks to do</span></div><div class="tile"><b>${irr.length}</b><span>Irrelevant taps (60 days)</span></div></div>
+    ${mineToo ? `<h2>Your clients</h2><div class="list"><div class="row" onclick="S.who='${esc(d.name)}';S.tab='today';draw()"><div class="r1"><span class="nm">${esc(d.name)}</span><span class="pill y">Open your dashboard</span></div></div></div>` : ''}
+    ${checksHtml(d)}
+    <h2>Recovery specialists</h2><div class="hint">Active clients, active with nothing booked, packages ending this week, what they marked Done in the last 7 days, and when they last opened the dashboard. Tap one to see their dashboard.</div>
+    <div class="list tbl t-team"><div class="th"><span>RS</span><span class="num">Active</span><span class="num">Not booked</span><span class="num">Ending</span><span class="num">Done</span><span class="num">Opened</span></div>${rows || '<div class="empty">No lists yet.</div>'}</div>
+    <h2>Reception</h2><div class="list"><div class="row" onclick="S.who='Reception';draw()"><div class="r1"><span class="nm">Reception's list today</span><span class="pill y">${(snap.reception.message || []).length} clients</span></div><div class="sub">${(snap.reception.counts || {}).open || 0} open follow ups across the team</div></div></div>
     <h2>Irrelevant taps to review <span class="n">${irr.length}</span></h2><div class="hint">Each one takes the client off the lists for 6 months. Use them to fix the rules.</div>
-    <div class="list">${irr.length ? irr.map(l => `<div class="row"><div class="r1"><span class="nm">${esc(l.client)}</span><span class="pill">${esc(l.note || 'No reason')}</span></div><div class="sub">${esc(fmtShort(l.at))} by ${esc(l.by)}</div></div>`).join('') : '<div class="empty">No taps yet.</div>'}</div>
-    <h2>Latest contacts</h2><div class="list">${recent.length ? recent.map(l => `<div class="row"><div class="r1"><span class="nm">${esc(l.client)}</span><span class="pill ok">${esc(l.outcome)}</span></div><div class="sub">${esc(fmtShort(l.at))} by ${esc(l.by)}${l.callBack ? ' · call back ' + esc(ymd(l.callBack)) : ''}</div></div>`).join('') : '<div class="empty">Nothing logged yet.</div>'}</div></main>`;
+    <div class="list">${irr.length ? irr.map(l => `<div class="row"><div class="r1"><span class="nm">${esc(l.client)}</span><span class="pill">${esc(l.note || 'No reason')}</span></div><div class="sub">${esc(fmtShort(l.at))} by ${esc(l.by)}</div></div>`).join('') : '<div class="empty">No taps yet.</div>'}</div></main>`;
 }
+
+// one listener for the buttons that carry data: outcomes, Irrelevant and spot checks
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('[data-log],[data-irr],[data-reason],[data-check]');
+  if (!b) return;
+  ev.stopPropagation();
+  const x = b.dataset;
+  if (x.log) { const c = findClient(x.cid); log(x.cid, c ? c.name : '', x.log, { play: x.play }); }
+  else if (x.irr !== undefined) { S.irr = x.irr || null; draw(); }
+  else if (x.reason) { const c = findClient(x.cid); S.irr = null; log(x.cid, c ? c.name : '', 'Irrelevant', { note: x.reason, play: c && c.play ? c.play : 'rs' }); }
+  else if (x.check) { const it = ((S.data && S.data.snap && S.data.snap.checks) || []).find(i => i.at + '|' + i.cid === x.key); if (it) check(it, x.check === 'ok'); }
+}, true);
 
 draw();
 if (S.token) load();
