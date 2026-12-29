@@ -90,7 +90,7 @@
   .t-fish .th, .t-fish .tr { grid-template-columns: minmax(0, 1.35fr) .72fr .58fr 1.2fr; }
   .tbl .pill { white-space: normal; text-align: center; line-height: 1.25; }
   .t-team .th, .t-team .tr { grid-template-columns: minmax(0, 1.25fr) .6fr .75fr .65fr .55fr .85fr; }
-  .t-people .th, .t-people .tr { grid-template-columns: minmax(0, 1.4fr) .6fr .75fr .85fr; }
+  .t-people .th, .t-people .tr { grid-template-columns: minmax(0, 1.3fr) .55fr .6fr .7fr .8fr; }
   .nudge { display: block; color: var(--yellow); font-size: 12px; font-weight: 600; margin-top: 3px; white-space: normal; }
   .nm .nudge .pill { margin-top: 2px; }
   .banner { background: rgba(253,195,23,.12); border: 1px solid rgba(253,195,23,.45); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; font-size: 13px; }
@@ -278,7 +278,7 @@ function headerHtml(name, tabs) {
 }
 function loginHtml() {
   return `<div class="login"><div class="brand">reSTART</div><h1>Your clients</h1><div class="upd">Who is in today, your active clients, and who to call.</div>
-    <form id="f"><label for="name">Your name</label><input id="name" list="names" autocomplete="username" autocapitalize="words" value="${esc(S.pick || S.me || '')}" required><datalist id="names">${NAMES.map(n => `<option value="${n}">`).join('')}</datalist>
+    <form id="f"><label for="name">Your name</label><input id="name" list="names" autocomplete="username" autocapitalize="words" value="${esc(S.pick || S.me || '')}" onfocus="this.dataset.was=this.value;this.value=''" onblur="if(!this.value.trim())this.value=this.dataset.was||''" required><datalist id="names">${NAMES.map(n => `<option value="${n}">`).join('')}</datalist>
     <label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" required>
     ${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}<button class="btn fill" type="submit">${S.busy ? 'Signing in…' : 'Sign in'}</button></form></div>`;
 }
@@ -336,22 +336,25 @@ function fishingHtml(L) {
   return `<h2>Fishing <span class="n">${total}</span></h2><div class="hint">Your clients who haven't been back for 3 to 24 months, biggest spenders first. Reception contacts them too. If nobody answers, they come back on the list after a month. Anyone with sessions left on an expired package is left off.${total > f.length ? ` Showing the top ${f.length}.` : ''}</div>
     <div class="list tbl t-fish"><div class="th"><span>Client</span><span class="num">Last</span><span class="num">Spent</span><span class="num">Status</span></div>${body || '<div class="empty">Nobody to fish for right now.</div>'}</div>`;
 }
-function receptionHtml(L, lead) {
+function receptionHtml(L) {
   const m = L.message || [];
-  return `<h2>${lead ? "Today's list" : 'Reception contacts today'} <span class="n">${m.length}</span></h2><div class="hint">${lead ? 'The clients on the Follow ups list today and what was done. ' : ''}${(L.counts || {}).open || 0} open follow ups in total, ${(L.counts || {}).fishing || 0} of them Fishing. Clients with sessions left on an expired package are never on it.</div>
+  return `<h2>Reception contacts today <span class="n">${m.length}</span></h2><div class="hint">${(L.counts || {}).open || 0} open follow ups in total, ${(L.counts || {}).fishing || 0} of them Fishing. Clients with sessions left on an expired package are never on it.</div>
     <div class="list">${m.length ? m.map(it => { const st = statusOf(it); return `<div class="row ${st.done ? 'done' : ''}"><div class="r1"><span class="nm">${esc(it.name)}</span>${st.html}</div><div class="sub"><span class="pill y">${esc(it.label)}</span> ${esc(it.owner ? it.owner + "'s client" : 'No RS')}</div></div>`; }).join('') : '<div class="empty">Nothing on the list today.</div>'}</div>`;
 }
 
 // ===== team view: owners and leads =====
 // The view follows the name of whoever signed in with a team role: an RS (Mohammad, the RS lead) sees the RS team
-// and their own dashboard; reception (Ruby, the reception lead) sees reception: today's list, spot checks of
-// reception's Done marks, outcomes per person and the latest outcomes; anyone else (the owners) sees everything.
-const RECEPTION_NAMES = ['Ruby', 'Zendy', 'Lora', 'Claudia'];
+// and their own dashboard; reception (Ruby, the reception lead) sees how reception is doing: spot checks of
+// reception's Done marks, each receptionist's outcomes and the latest outcomes; anyone else (the owners) sees everything.
+const RECEPTION_NAMES = ['Ruby', 'Zendy', 'Lora', 'Claudia', 'Reception'];
 const firstOf = n => String(n || '').trim().split(/\s+/)[0].toLowerCase();
 const isRsName = (d, n) => !!n && (RS_NAMES.some(x => firstOf(x) === firstOf(n)) || Object.keys(((d && d.snap) || {}).rs || {}).some(x => firstOf(x) === firstOf(n)));
-const viewOf = d => isRsName(d, d.name) ? 'rslead' : RECEPTION_NAMES.some(x => firstOf(x) === firstOf(d.name)) ? 'reclead' : 'owner';
-// whose Done it is: the add on says so from 0.7; before that, an RS by name, else reception
-const teamOf = (d, x) => x.team || (isRsName(d, x.by) ? 'rs' : 'reception');
+const isRecName = n => RECEPTION_NAMES.some(x => firstOf(x) === firstOf(n || 'Reception'));
+const viewOf = d => isRsName(d, d.name) ? 'rslead' : isRecName(d.name) ? 'reclead' : 'owner';
+// whose Done it is, by name: an RS, reception (or the add on's own Reception), or someone else such as an owner,
+// who is in neither lead's view
+const teamOf = (d, x) => (x.team === 'rs' || isRsName(d, x.by)) ? 'rs' : isRecName(x.by) ? 'reception' : 'other';
+const isOutcome = l => l.outcome !== 'Irrelevant' && !/^(check|fix)$/.test(l.play || '');
 const checksOf = (d, team) => (((d.snap || {}).checks) || []).filter(x => x.play !== 'fix' && (!team || teamOf(d, x) === team)).sort((a, b) => (a.at < b.at ? 1 : -1));
 const evidenceOf = x => {
   const ev = x.ev || {};
@@ -384,7 +387,9 @@ function spotPicks(items, today) {
 function checksParts(d, team) {
   const snap = d.snap || {}, items = checksOf(d, team), today = snap.today || uaeToday();
   if (version(d) < 6) { const none = `<div class="list"><div class="empty">Checks start once the reception computer runs add on 0.6.</div></div>`; return { spot: `<h2>Checks</h2>${none}`, people: '', latest: '', toCheck: 0 }; }
-  const res = checkResults(d), { pickDay, picks } = spotPicks(items, today), three = team === 'reception' ? "Three of reception's Done marks" : 'Three Done marks';
+  // the reception lead checks the other receptionists, not her own Done marks
+  const pool = team === 'reception' ? items.filter(x => firstOf(x.by || 'Reception') !== firstOf(d.name)) : items;
+  const res = checkResults(d), { pickDay, picks } = spotPicks(pool, today), three = team === 'reception' ? 'Three Done marks by the other receptionists' : 'Three Done marks';
   const pickRow = x => {
     const key = x.at + '|' + x.cid, r = res[key];
     const st = r ? `<span class="pill ${r.ok ? 'ok' : 'red'}">${r.ok ? 'Done right' : 'Not done'}${r.saving ? '…' : ''}${r.failed ? ' (not saved)' : ''}</span>` : '';
@@ -393,14 +398,15 @@ function checksParts(d, team) {
       <div class="more">${x.tel ? `<p><span class="k">Phone</span>${esc(x.tel)}</p>` : ''}<p class="hint" style="margin:0">Check the WhatsApp chat or call log on the reception phone, or ask the client.</p>
       ${r ? '' : `<div class="acts"><button class="btn sm y" data-check="ok" data-key="${esc(key)}">Done right</button><button class="btn sm" data-check="no" data-key="${esc(key)}">Not done</button></div>`}</div></div>`;
   };
-  // per person, last 7 days
-  const people = {};
+  // per person: today (from the log, so it is current) and the last 7 days
+  const people = {}, who = n => people[n || 'Reception'] || (people[n || 'Reception'] = { t: 0, n: 0, ev: 0, ok: 0, no: 0 });
+  for (const l of d.log || []) if (localDay(l.at) === uaeToday() && isOutcome(l) && (!team || teamOf(d, l) === team)) who(l.by).t++;
   for (const x of items) {
-    const p = people[x.by || 'Reception'] || (people[x.by || 'Reception'] = { n: 0, ev: 0, ok: 0, no: 0 });
+    const p = who(x.by);
     p.n++; if (evidenceOf(x).good) p.ev++;
     const r = res[x.at + '|' + x.cid]; if (r) { if (r.ok) p.ok++; else p.no++; }
   }
-  const prow = Object.entries(people).sort((a, b) => b[1].n - a[1].n).map(([n, p]) => `<div class="tr"><span class="nm">${esc(n)}</span><span class="c num">${p.n}</span><span class="c num">${p.ev}</span><span class="c num">${p.ok}${p.no ? ` / <span style="color:var(--red)">${p.no}</span>` : ''}</span></div>`).join('');
+  const prow = Object.entries(people).sort((a, b) => b[1].n - a[1].n || b[1].t - a[1].t).map(([n, p]) => `<div class="tr"><span class="nm">${esc(n)}</span><span class="c num">${p.t}</span><span class="c num">${p.n}</span><span class="c num">${p.ev}</span><span class="c num">${p.ok}${p.no ? ` / <span style="color:var(--red)">${p.no}</span>` : ''}</span></div>`).join('');
   const recent = items.slice(0, 120).map(x => { const e = evidenceOf(x); return `<div class="row"><div class="r1"><span class="nm">${esc(x.client)}</span><span class="pill ${e.cls}">${esc(e.t)}</span></div>
       <div class="sub">${esc(x.outcome)} by ${esc(x.by || 'Reception')}, ${esc(fmtShort(x.at))} ${esc(fmtTime(x.at))}${x.rs ? ' · ' + esc(x.rs) + "'s client" : ''}</div></div>`; });
   return {
@@ -408,8 +414,8 @@ function checksParts(d, team) {
     spot: `<h2>Spot checks <span class="n">${pickDay ? esc(fmtD(pickDay)) : ''}</span></h2>
     <div class="hint">${three} from the last working day that the CRM cannot confirm on its own, picked at random. Check them and tap the result. Each check is saved with your name.</div>
     <div class="list">${picks.length ? picks.map(pickRow).join('') : '<div class="empty">Nothing to check: every outcome has a booking or payment behind it.</div>'}</div>`,
-    people: `<h2>Done in the last 7 days</h2><div class="hint">Outcomes logged by each person, how many have a booking, visit or payment after them in the CRM, and spot checks (right / not done).</div>
-    <div class="list tbl t-people"><div class="th"><span>Person</span><span class="num">Done</span><span class="num">In CRM</span><span class="num">Checked</span></div>${prow || '<div class="empty">Nothing logged yet.</div>'}</div>`,
+    people: `<h2>${team === 'reception' ? 'Receptionists' : 'Per person'}</h2><div class="hint">Outcomes each person logged today and in the last 7 days, how many of those have a booking, visit or payment after them in the CRM, and spot checks (right / not done).</div>
+    <div class="list tbl t-people"><div class="th"><span>Person</span><span class="num">Today</span><span class="num">7 days</span><span class="num">In CRM</span><span class="num">Checked</span></div>${prow || '<div class="empty">Nothing logged yet.</div>'}</div>`,
     latest: `<h2>Latest outcomes</h2><div class="list">${recent.length ? capped('recent', recent, 15) : '<div class="empty">Nothing logged yet.</div>'}</div>`
   };
 }
@@ -437,17 +443,17 @@ function teamHtml(d) {
     <h2>Your clients</h2><div class="list"><div class="row" onclick="S.who='${esc(d.name)}';S.tab='today';draw()"><div class="r1"><span class="nm">${esc(d.name)}</span><span class="pill y">Open your dashboard</span></div>${mine ? '' : '<div class="sub">Your lists appear once you have clients booked.</div>'}</div></div>
     ${rsTableHtml(d)}</main>`;
   }
-  const own = l => l.outcome !== 'Irrelevant' && !/^(check|fix)$/.test(l.play || '');
-  // the reception lead: what reception is doing
+  const own = isOutcome;
+  // the reception lead: spot checks and how each receptionist is doing, no client lists
   if (view === 'reclead') {
     const c = checksParts(d, 'reception'), items = checksOf(d, 'reception');
     const logT = (d.log || []).filter(l => localDay(l.at) === uaeToday() && own(l) && teamOf(d, l) === 'reception');
     const conf = items.filter(x => evidenceOf(x).good).length;
+    const left = (rec.message || []).filter(m => !m.quiet && !S.done[m.cid]).length;
     return teamHeaderHtml(d, 'Reception') + `<main>${top}
-    <div class="tiles"><div class="tile y"><b>${(rec.message || []).length}</b><span>on today's list</span></div><div class="tile"><b>${logT.length}</b><span>outcomes logged today</span></div>
+    <div class="tiles"><div class="tile y"><b>${left}</b><span>still to contact on today's list</span></div><div class="tile"><b>${logT.length}</b><span>outcomes logged today</span></div>
       <div class="tile ${c.toCheck ? 'y' : ''}"><b>${c.toCheck}</b><span>spot checks to do</span></div><div class="tile"><b>${conf}</b><span>confirmed in the CRM (7 days)</span></div></div>
     ${c.spot}
-    ${receptionHtml(rec, true)}
     ${c.people}
     ${c.latest}</main>`;
   }
