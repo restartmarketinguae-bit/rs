@@ -90,7 +90,7 @@
   .t-fish .th, .t-fish .tr { grid-template-columns: minmax(0, 1.35fr) .72fr .58fr 1.2fr; }
   .tbl .pill { white-space: normal; text-align: center; line-height: 1.25; }
   .t-team .th, .t-team .tr { grid-template-columns: minmax(0, 1.25fr) .6fr .75fr .65fr .55fr .85fr; }
-  .t-people .th, .t-people .tr { grid-template-columns: minmax(0, 1.3fr) .55fr .7fr .7fr .8fr; }
+  .t-people .th, .t-people .tr { grid-template-columns: minmax(0, 1.4fr) .6fr .75fr .85fr; }
   .nudge { display: block; color: var(--yellow); font-size: 12px; font-weight: 600; margin-top: 3px; white-space: normal; }
   .nm .nudge .pill { margin-top: 2px; }
   .banner { background: rgba(253,195,23,.12); border: 1px solid rgba(253,195,23,.45); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; font-size: 13px; }
@@ -115,7 +115,8 @@
 <script>
 'use strict';
 const STORE_URL = 'https://script.google.com/macros/s/AKfycbz-ht13vAvEyFfHjVP3KgPel2-Wq95ZipYhhS1yoMTlbag-EJMDYhltDlCe4IZOxRaOxg/exec';
-const NAMES = ['Aaron', 'Christine', 'Louigi', 'Manuel', 'Merissa', 'Mohammad', 'Nuwandi', 'Shaleen', 'Shamal', 'Suha', 'Saad', 'Kamil'];
+const RS_NAMES = ['Aaron', 'Christine', 'Louigi', 'Manuel', 'Merissa', 'Mohammad', 'Nuwandi', 'Shaleen', 'Shamal', 'Suha'];
+const NAMES = RS_NAMES.concat(['Ruby', 'Saad', 'Kamil']);
 const REASONS = ['Already in touch', 'Traveling or moved', 'Injury or medical', 'Not a fit for us', 'Sponsor, staff or friend', 'Other'];
 // what an RS can mark on a client; each one is saved with their name and checked against the CRM
 const OUTS = { unbooked: ['Called', 'Messaged', 'No answer', 'Booked'], ending: ['Talked in the session', 'Called', 'Messaged', 'Booked'], fishing: ['Called', 'Messaged', 'No answer', 'Booked'] };
@@ -332,23 +333,28 @@ function fishingHtml(L) {
   const body = f.map(it => { const st = statusOf(it), id = 'f' + it.cid; return `<div class="tr ${st.done ? 'done' : ''} ${S.open[id] ? 'open' : ''}" ${toggle(id)}>
       <span class="nm">${esc(it.name)}</span><span class="c num">${esc(it.last)}</span><span class="c num">${esc(k(it.spent))}</span><span class="c" style="text-align:right">${st.html}</span>
       <div class="more"><p>${esc(it.reason)}</p>${chips(it.chips)}${it.tel ? `<p><span class="k">Phone</span>${esc(it.tel)}</p>` : ''}${it.contact ? `<p><span class="k">Last contact</span>${esc(it.contact)}</p>` : ''}${doneHtml(it, 'fishing')}${irrelevantHtml(it)}</div></div>`; }).join('');
-  return `<h2>Fishing <span class="n">${total}</span></h2><div class="hint">Your clients who haven't been back for 3 to 24 months, biggest spenders first. Reception contacts them too. If nobody answers, they come back on the list after a month.${total > f.length ? ` Showing the top ${f.length}.` : ''}</div>
+  return `<h2>Fishing <span class="n">${total}</span></h2><div class="hint">Your clients who haven't been back for 3 to 24 months, biggest spenders first. Reception contacts them too. If nobody answers, they come back on the list after a month. Anyone with sessions left on an expired package is left off.${total > f.length ? ` Showing the top ${f.length}.` : ''}</div>
     <div class="list tbl t-fish"><div class="th"><span>Client</span><span class="num">Last</span><span class="num">Spent</span><span class="num">Status</span></div>${body || '<div class="empty">Nobody to fish for right now.</div>'}</div>`;
 }
-function receptionHtml(L) {
+function receptionHtml(L, lead) {
   const m = L.message || [];
-  return `<h2>Reception contacts today <span class="n">${m.length}</span></h2><div class="hint">${(L.counts || {}).open || 0} open follow ups in total, ${(L.counts || {}).fishing || 0} of them Fishing.</div>
+  return `<h2>${lead ? "Today's list" : 'Reception contacts today'} <span class="n">${m.length}</span></h2><div class="hint">${lead ? 'The clients on the Follow ups list today and what was done. ' : ''}${(L.counts || {}).open || 0} open follow ups in total, ${(L.counts || {}).fishing || 0} of them Fishing. Clients with sessions left on an expired package are never on it.</div>
     <div class="list">${m.length ? m.map(it => { const st = statusOf(it); return `<div class="row ${st.done ? 'done' : ''}"><div class="r1"><span class="nm">${esc(it.name)}</span>${st.html}</div><div class="sub"><span class="pill y">${esc(it.label)}</span> ${esc(it.owner ? it.owner + "'s client" : 'No RS')}</div></div>`; }).join('') : '<div class="empty">Nothing on the list today.</div>'}</div>`;
 }
 
 // ===== team view: owners and leads =====
+// The view follows the name of whoever signed in with a team role: an RS (Mohammad, the RS lead) sees the RS team
+// and their own dashboard; reception (Ruby, the reception lead) sees reception: today's list, spot checks of
+// reception's Done marks, outcomes per person and the latest outcomes; anyone else (the owners) sees everything.
+const RECEPTION_NAMES = ['Ruby', 'Zendy', 'Lora', 'Claudia'];
+const firstOf = n => String(n || '').trim().split(/\s+/)[0].toLowerCase();
+const isRsName = (d, n) => !!n && (RS_NAMES.some(x => firstOf(x) === firstOf(n)) || Object.keys(((d && d.snap) || {}).rs || {}).some(x => firstOf(x) === firstOf(n)));
+const viewOf = d => isRsName(d, d.name) ? 'rslead' : RECEPTION_NAMES.some(x => firstOf(x) === firstOf(d.name)) ? 'reclead' : 'owner';
+// whose Done it is: the add on says so from 0.7; before that, an RS by name, else reception
+const teamOf = (d, x) => x.team || (isRsName(d, x.by) ? 'rs' : 'reception');
+const checksOf = (d, team) => (((d.snap || {}).checks) || []).filter(x => x.play !== 'fix' && (!team || teamOf(d, x) === team)).sort((a, b) => (a.at < b.at ? 1 : -1));
 const evidenceOf = x => {
   const ev = x.ev || {};
-  if (x.play === 'fix') {
-    if (/^Nothing to fix/.test(x.note || '')) return { cls: '', t: 'Marked correct as it is' };
-    if (/^Undone/.test(x.note || '')) return { cls: '', t: 'Undone' };
-    return ev.fix === 'still' ? { cls: 'red', t: 'Marked fixed, still showing in the CRM', bad: true } : ev.fix === 'gone' ? { cls: 'ok', t: 'Fixed in the CRM', good: true } : { cls: '', t: 'Fix the record' };
-  }
   if (ev.bk) return { cls: 'ok', t: 'Booking made for ' + fmtD(ev.bk), good: true };
   if (ev.paid) return { cls: 'ok', t: 'Paid AED ' + Number(ev.paid).toLocaleString('en') + ' on ' + fmtD(ev.paidD), good: true };
   if (ev.came) return { cls: 'ok', t: 'Came in ' + fmtD(ev.came), good: true };
@@ -367,17 +373,18 @@ function spotPicks(items, today) {
   const days = [...new Set(items.map(x => localDay(x.at)))].filter(dy => dy < today).sort().reverse();
   const pickDay = days[0];
   if (!pickDay) return { pickDay: null, picks: [] };
-  const pool = items.filter(x => localDay(x.at) === pickDay && x.play !== 'fix' && !evidenceOf(x).good && x.outcome !== 'Other')
+  const pool = items.filter(x => localDay(x.at) === pickDay && !evidenceOf(x).good && x.outcome !== 'Other')
     .map(x => ({ x, h: hash(today + '|' + x.at + '|' + x.cid) })).sort((a, b) => a.h - b.h).map(o => o.x);
   const picks = [], people = new Set();
   for (const x of pool) { if (picks.length >= 3) break; if (!people.has(x.by)) { picks.push(x); people.add(x.by); } }
   for (const x of pool) { if (picks.length >= 3) break; if (!picks.includes(x)) picks.push(x); }
   return { pickDay, picks };
 }
-function checksHtml(d) {
-  const snap = d.snap || {}, items = (snap.checks || []).slice().sort((a, b) => (a.at < b.at ? 1 : -1)), today = snap.today || uaeToday();
-  if (version(d) < 6) return `<h2>Checks</h2><div class="list"><div class="empty">Checks start once the reception computer runs add on 0.6.</div></div>`;
-  const res = checkResults(d), { pickDay, picks } = spotPicks(items, today);
+// spot checks, Done per person and the latest outcomes, for everyone (owners) or one team (the reception lead)
+function checksParts(d, team) {
+  const snap = d.snap || {}, items = checksOf(d, team), today = snap.today || uaeToday();
+  if (version(d) < 6) { const none = `<div class="list"><div class="empty">Checks start once the reception computer runs add on 0.6.</div></div>`; return { spot: `<h2>Checks</h2>${none}`, people: '', latest: '', toCheck: 0 }; }
+  const res = checkResults(d), { pickDay, picks } = spotPicks(items, today), three = team === 'reception' ? "Three of reception's Done marks" : 'Three Done marks';
   const pickRow = x => {
     const key = x.at + '|' + x.cid, r = res[key];
     const st = r ? `<span class="pill ${r.ok ? 'ok' : 'red'}">${r.ok ? 'Done right' : 'Not done'}${r.saving ? '…' : ''}${r.failed ? ' (not saved)' : ''}</span>` : '';
@@ -389,42 +396,71 @@ function checksHtml(d) {
   // per person, last 7 days
   const people = {};
   for (const x of items) {
-    const p = people[x.by || 'Reception'] || (people[x.by || 'Reception'] = { n: 0, ev: 0, fix: 0, still: 0, ok: 0, no: 0 });
-    const e = evidenceOf(x);
-    if (x.play === 'fix') { p.fix++; if (e.bad) p.still++; } else { p.n++; if (e.good) p.ev++; }
+    const p = people[x.by || 'Reception'] || (people[x.by || 'Reception'] = { n: 0, ev: 0, ok: 0, no: 0 });
+    p.n++; if (evidenceOf(x).good) p.ev++;
     const r = res[x.at + '|' + x.cid]; if (r) { if (r.ok) p.ok++; else p.no++; }
   }
-  const prow = Object.entries(people).sort((a, b) => b[1].n + b[1].fix - a[1].n - a[1].fix).map(([n, p]) => `<div class="tr"><span class="nm">${esc(n)}</span><span class="c num">${p.n}</span><span class="c num">${p.ev}</span><span class="c num">${p.fix ? p.fix + (p.still ? ` <span style="color:var(--red)">(${p.still})</span>` : '') : 0}</span><span class="c num">${p.ok}${p.no ? ` / <span style="color:var(--red)">${p.no}</span>` : ''}</span></div>`).join('');
+  const prow = Object.entries(people).sort((a, b) => b[1].n - a[1].n).map(([n, p]) => `<div class="tr"><span class="nm">${esc(n)}</span><span class="c num">${p.n}</span><span class="c num">${p.ev}</span><span class="c num">${p.ok}${p.no ? ` / <span style="color:var(--red)">${p.no}</span>` : ''}</span></div>`).join('');
   const recent = items.slice(0, 120).map(x => { const e = evidenceOf(x); return `<div class="row"><div class="r1"><span class="nm">${esc(x.client)}</span><span class="pill ${e.cls}">${esc(e.t)}</span></div>
-      <div class="sub">${esc(x.play === 'fix' ? (x.note || 'Fix the record') : x.outcome)} by ${esc(x.by || 'Reception')}, ${esc(fmtShort(x.at))} ${esc(fmtTime(x.at))}</div></div>`; });
-  return `<h2>Spot checks <span class="n">${pickDay ? esc(fmtD(pickDay)) : ''}</span></h2>
-    <div class="hint">Three Done marks from the last working day that the CRM cannot confirm on its own, picked at random. Check them and tap the result. Each check is saved with your name.</div>
-    <div class="list">${picks.length ? picks.map(pickRow).join('') : '<div class="empty">Nothing to check: every outcome has a booking or payment behind it.</div>'}</div>
-    <h2>Done in the last 7 days</h2><div class="hint">Outcomes logged by each person, how many have a booking, visit or payment after them in the CRM, Fix the record marks (in red: still showing), and spot checks (right / not done).</div>
-    <div class="list tbl t-people"><div class="th"><span>Person</span><span class="num">Done</span><span class="num">In CRM</span><span class="num">Fixes</span><span class="num">Checked</span></div>${prow || '<div class="empty">Nothing logged yet.</div>'}</div>
-    <h2>Latest outcomes</h2><div class="list">${recent.length ? capped('recent', recent, 15) : '<div class="empty">Nothing logged yet.</div>'}</div>`;
+      <div class="sub">${esc(x.outcome)} by ${esc(x.by || 'Reception')}, ${esc(fmtShort(x.at))} ${esc(fmtTime(x.at))}${x.rs ? ' · ' + esc(x.rs) + "'s client" : ''}</div></div>`; });
+  return {
+    toCheck: picks.filter(x => !res[x.at + '|' + x.cid]).length,
+    spot: `<h2>Spot checks <span class="n">${pickDay ? esc(fmtD(pickDay)) : ''}</span></h2>
+    <div class="hint">${three} from the last working day that the CRM cannot confirm on its own, picked at random. Check them and tap the result. Each check is saved with your name.</div>
+    <div class="list">${picks.length ? picks.map(pickRow).join('') : '<div class="empty">Nothing to check: every outcome has a booking or payment behind it.</div>'}</div>`,
+    people: `<h2>Done in the last 7 days</h2><div class="hint">Outcomes logged by each person, how many have a booking, visit or payment after them in the CRM, and spot checks (right / not done).</div>
+    <div class="list tbl t-people"><div class="th"><span>Person</span><span class="num">Done</span><span class="num">In CRM</span><span class="num">Checked</span></div>${prow || '<div class="empty">Nothing logged yet.</div>'}</div>`,
+    latest: `<h2>Latest outcomes</h2><div class="list">${recent.length ? capped('recent', recent, 15) : '<div class="empty">Nothing logged yet.</div>'}</div>`
+  };
 }
-function teamHtml(d) {
-  const snap = d.snap || { rs: {}, reception: { message: [] } }, today = snap.today || todayOf(), v6 = version(d) >= 6;
+function teamHeaderHtml(d, title) {
+  const snap = d.snap || {};
+  return `<header><div class="top"><div style="flex:1"><div class="brand">reSTART</div><h1>${esc(title)}</h1><div class="upd">Lists updated ${snap.at ? esc(fmtDay(snap.at) + ', ' + fmtTime(snap.at)) : 'not yet'}</div></div>
+      <button class="hbtn" onclick="load()">${S.busy ? '…' : 'Refresh'}</button><button class="hbtn" onclick="signOut()">Sign out</button></div><div style="height:12px"></div></header>`;
+}
+function rsTableHtml(d) {
+  const snap = d.snap || {}, v6 = version(d) >= 6;
   const opened = {}; for (const s of d.staff || []) opened[s.name] = s.lastOpened;
-  const logT = (d.log || []).filter(l => localDay(l.at) === uaeToday() && l.outcome !== 'Irrelevant' && !/^(check)$/.test(l.play || ''));
   const names = Object.keys(snap.rs || {}).sort();
   const rows = names.map(n => { const L = norm(snap.rs[n]) || {}, c = v6 ? ((snap.rs[n] || {}).counts || {}) : {}; return `<div class="tr" onclick="S.who='${esc(n)}';S.tab='today';draw()">
       <span class="nm">${esc(n)}</span><span class="c num">${c.active != null ? c.active : (L.active || []).length}</span><span class="c num">${c.unbooked != null ? c.unbooked : (L.unbooked || []).length}</span><span class="c num">${c.ending != null ? c.ending : (L.ending || []).length}</span><span class="c num">${c.mine7 != null ? c.mine7 : 0}</span><span class="c num">${esc(opened[n] ? ymd(opened[n]).replace(/ \d{1,2}:\d{2}$/, '') : 'Never')}</span></div>`; }).join('');
+  return `<h2>Recovery specialists</h2><div class="hint">Active clients, active with nothing booked, packages ending this week, what they marked Done in the last 7 days, and when they last opened the dashboard. Tap one to see their dashboard.</div>
+    <div class="list tbl t-team"><div class="th"><span>RS</span><span class="num">Active</span><span class="num">Not booked</span><span class="num">Ending</span><span class="num">Done</span><span class="num">Opened</span></div>${rows || '<div class="empty">No lists yet.</div>'}</div>`;
+}
+function teamHtml(d) {
+  const snap = d.snap || { rs: {}, reception: { message: [] } }, view = viewOf(d), rec = snap.reception || { message: [] };
+  const top = `${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${dayBanner()}`;
+  // the RS lead: the RS team and their own dashboard, nothing from reception
+  if (view === 'rslead') {
+    const mine = (snap.rs || {})[d.name];
+    return teamHeaderHtml(d, 'Team view') + `<main>${top}
+    <h2>Your clients</h2><div class="list"><div class="row" onclick="S.who='${esc(d.name)}';S.tab='today';draw()"><div class="r1"><span class="nm">${esc(d.name)}</span><span class="pill y">Open your dashboard</span></div>${mine ? '' : '<div class="sub">Your lists appear once you have clients booked.</div>'}</div></div>
+    ${rsTableHtml(d)}</main>`;
+  }
+  const own = l => l.outcome !== 'Irrelevant' && !/^(check|fix)$/.test(l.play || '');
+  // the reception lead: what reception is doing
+  if (view === 'reclead') {
+    const c = checksParts(d, 'reception'), items = checksOf(d, 'reception');
+    const logT = (d.log || []).filter(l => localDay(l.at) === uaeToday() && own(l) && teamOf(d, l) === 'reception');
+    const conf = items.filter(x => evidenceOf(x).good).length;
+    return teamHeaderHtml(d, 'Reception') + `<main>${top}
+    <div class="tiles"><div class="tile y"><b>${(rec.message || []).length}</b><span>on today's list</span></div><div class="tile"><b>${logT.length}</b><span>outcomes logged today</span></div>
+      <div class="tile ${c.toCheck ? 'y' : ''}"><b>${c.toCheck}</b><span>spot checks to do</span></div><div class="tile"><b>${conf}</b><span>confirmed in the CRM (7 days)</span></div></div>
+    ${c.spot}
+    ${receptionHtml(rec, true)}
+    ${c.people}
+    ${c.latest}</main>`;
+  }
+  // owners: everything
+  const c = checksParts(d, null);
+  const logT = (d.log || []).filter(l => localDay(l.at) === uaeToday() && own(l));
   const irr = (d.log || []).filter(l => l.outcome === 'Irrelevant').slice(-40).reverse();
-  const items = (snap.checks || []), { picks } = spotPicks(items.slice(), today), res = checkResults(d);
-  const toCheck = picks.filter(x => !res[x.at + '|' + x.cid]).length;
-  const mineToo = d.role === 'lead' && (snap.rs || {})[d.name];
-  return `<header><div class="top"><div style="flex:1"><div class="brand">reSTART</div><h1>Team view</h1><div class="upd">Lists updated ${snap.at ? esc(fmtDay(snap.at) + ', ' + fmtTime(snap.at)) : 'not yet'}</div></div>
-      <button class="hbtn" onclick="load()">${S.busy ? '…' : 'Refresh'}</button><button class="hbtn" onclick="signOut()">Sign out</button></div><div style="height:12px"></div></header>
-    <main>${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${dayBanner()}
-    <div class="tiles"><div class="tile y"><b>${(snap.reception.message || []).length}</b><span>on reception's list today</span></div><div class="tile"><b>${logT.length}</b><span>outcomes logged today</span></div>
-      <div class="tile ${toCheck ? 'y' : ''}"><b>${v6 ? toCheck : 0}</b><span>spot checks to do</span></div><div class="tile"><b>${irr.length}</b><span>Irrelevant taps (60 days)</span></div></div>
-    ${mineToo ? `<h2>Your clients</h2><div class="list"><div class="row" onclick="S.who='${esc(d.name)}';S.tab='today';draw()"><div class="r1"><span class="nm">${esc(d.name)}</span><span class="pill y">Open your dashboard</span></div></div></div>` : ''}
-    ${checksHtml(d)}
-    <h2>Recovery specialists</h2><div class="hint">Active clients, active with nothing booked, packages ending this week, what they marked Done in the last 7 days, and when they last opened the dashboard. Tap one to see their dashboard.</div>
-    <div class="list tbl t-team"><div class="th"><span>RS</span><span class="num">Active</span><span class="num">Not booked</span><span class="num">Ending</span><span class="num">Done</span><span class="num">Opened</span></div>${rows || '<div class="empty">No lists yet.</div>'}</div>
-    <h2>Reception</h2><div class="list"><div class="row" onclick="S.who='Reception';draw()"><div class="r1"><span class="nm">Reception's list today</span><span class="pill y">${(snap.reception.message || []).length} clients</span></div><div class="sub">${(snap.reception.counts || {}).open || 0} open follow ups across the team</div></div></div>
+  return teamHeaderHtml(d, 'Team view') + `<main>${top}
+    <div class="tiles"><div class="tile y"><b>${(rec.message || []).length}</b><span>on reception's list today</span></div><div class="tile"><b>${logT.length}</b><span>outcomes logged today</span></div>
+      <div class="tile ${c.toCheck ? 'y' : ''}"><b>${c.toCheck}</b><span>spot checks to do</span></div><div class="tile"><b>${irr.length}</b><span>Irrelevant taps (60 days)</span></div></div>
+    ${c.spot}${c.people}${c.latest}
+    ${rsTableHtml(d)}
+    <h2>Reception</h2><div class="list"><div class="row" onclick="S.who='Reception';draw()"><div class="r1"><span class="nm">Reception's list today</span><span class="pill y">${(rec.message || []).length} clients</span></div><div class="sub">${(rec.counts || {}).open || 0} open follow ups across the team</div></div></div>
     <h2>Irrelevant taps to review <span class="n">${irr.length}</span></h2><div class="hint">Each one takes the client off the lists for 6 months. Use them to fix the rules.</div>
     <div class="list">${irr.length ? irr.map(l => `<div class="row"><div class="r1"><span class="nm">${esc(l.client)}</span><span class="pill">${esc(l.note || 'No reason')}</span></div><div class="sub">${esc(fmtShort(l.at))} by ${esc(l.by)}</div></div>`).join('') : '<div class="empty">No taps yet.</div>'}</div></main>`;
 }
